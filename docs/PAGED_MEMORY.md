@@ -68,6 +68,14 @@ La imagen interna contiene dos segmentos PT_LOAD. El primero guarda ocho bytes d
 
 La contabilidad excluye el motor de JavaScript, la imagen, los descriptores y las copias temporales. El presupuesto del cargador limita el tamaño mapeado total, incluso las páginas que todavía no tienen bloque.
 
-El formato de laboratorio exige la marca PET1 en el relleno de la cabecera ELF64 big-endian PPC64. La marca identifica el formato y no autentica su origen. Solo se admiten segmentos PT_LOAD de páginas completas sin solapamientos y con permisos R, RW o RX. La entrada debe corresponder a cuatro bytes inicializados en RX. No se admiten PT_TLS, OPD, importaciones ni reubicaciones. No se ha establecido compatibilidad con archivos comerciales ni con la imagen de prueba original de PS3Recomp.
+La primera variante del formato de laboratorio exige la marca PET1 en el relleno de la cabecera ELF64 big-endian PPC64. La marca identifica el formato y no autentica su origen. Solo se admiten segmentos PT_LOAD de páginas completas sin solapamientos y con permisos R, RW o RX. La entrada debe corresponder a cuatro bytes inicializados en RX. En PET1 no se admiten PT_TLS, OPD, importaciones ni reubicaciones. No se ha establecido compatibilidad con archivos comerciales ni con la imagen de prueba original de PS3Recomp.
 
 Para comprobar las entradas inválidas y la integración en Node, ejecutar `node --test tests/elf-loader.test.mjs`.
+
+## PET2 · Contexto de entrada y datos por hilo
+
+El segundo formato usa la marca PET2. Como en tools/make_smoke_elf.py de la referencia 0.20.0, la entrada señala un descriptor OPD de dos palabras big-endian. Se valida que esté en datos inicializados y que el destino esté en código RX. La otra palabra señala la tabla de datos globales (TOC), cuya dirección se coloca en el registro 2.
+
+La cabecera PT_TLS identifica una plantilla dentro del segmento de datos. Se copian cuatro bytes iniciales y los doce restantes se leen como ceros. Se reserva una página independiente por contexto, con 16 posiciones posibles en la ventana TLS de 1 MiB. El registro 13 apunta directamente a esa página por convención de prueba. No se reproduce el ABI completo de los hilos PPU.
+
+El global vale 41 y cada contador local comienza en 1. Dos llamadas en A devuelven 42 y 43. La primera en B devuelve 42. Se simulan dos contextos secuenciales dentro de un Worker. Los contadores de memoria del JSON corresponden solo a PET1. PET2 comprueba la liberación por separado. Falta validar hilos simultáneos, desplazamientos TLS reales y descriptores adicionales.

@@ -6,13 +6,33 @@
 <link rel="stylesheet" href="style.css">
 <main>
 <h1>Carga ELF en un Worker</h1>
-<p>Dos segmentos sintéticos, tres páginas de memoria y dos funciones JavaScript. Esta prueba usa datos internos y no abre archivos del equipo.</p>
+<p>Dos imágenes sintéticas comprueban memoria, llamadas, datos globales y almacenamiento local de dos hilos simulados. No se abren archivos del equipo.</p>
 <button id="start">Ejecutar prueba</button>
 <output id="summary" aria-live="polite"></output>
 <pre id="report"></pre>
+<h2>Comparación gráfica</h2>
+<p>Compara la escena de referencia con la misma escena dibujada mediante comandos indexados sintéticos.</p>
+<button id="compare">Comparar en WebGPU</button>
+<output id="comparison" aria-live="polite"></output>
 <a href="./">Volver al panel</a>
 </main>
 <script type="module">
+import { renderProbe } from './gpu.mjs';
+import { sceneCommands } from './rsx-plan.mjs';
+const compare = document.querySelector('#compare');
+const comparison = document.querySelector('#comparison');
+compare.onclick = async () => {
+  compare.disabled = true;
+  comparison.textContent = 'Comparando…';
+  try {
+    const reference = await renderProbe();
+    const translated = await renderProbe(navigator.gpu, sceneCommands());
+    const same = reference.ok && translated.ok && reference.pixels.length === translated.pixels.length &&
+      reference.pixels.every((value, i) => value === translated.pixels[i]);
+    comparison.textContent = same ? 'PASS · ' + reference.pixels.length / 4 + ' píxeles idénticos' : 'FAIL';
+  } catch (error) { comparison.textContent = error.message; }
+  finally { compare.disabled = false; }
+};
 const start = document.querySelector('#start');
 const summary = document.querySelector('#summary');
 const report = document.querySelector('#report');

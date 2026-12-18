@@ -30,6 +30,25 @@ export function syntheticImage() {
   return bytes;
 }
 
+export function contextImage() {
+  const bytes = new Uint8Array(0x224);
+  bytes.set(syntheticImage());
+  const v = new DataView(bytes.buffer);
+  v.setUint32(12, 0x50455432);
+  v.setBigUint64(24, 0x20000n);
+  v.setUint16(56, 3);
+  v.setBigUint64(152, 0x24n);
+  v.setUint32(176, 7);
+  v.setUint32(180, 4);
+  [0x220, 0x20020, 0x20020, 4, 16, 16].forEach((x, i) =>
+    v.setBigUint64(184 + i * 8, BigInt(x)));
+  v.setUint32(0x200, PAGE);
+  v.setUint32(0x204, 0x20010);
+  v.setUint32(0x210, 41);
+  v.setUint32(0x220, 1);
+  return bytes;
+}
+
 export function runElfProbe() {
   const checks = [];
   function verify(name, condition) {
@@ -83,6 +102,21 @@ export function runElfProbe() {
   verify('release', m.stats.mappedBytes === 0 && m.stats.residentBytes === 0);
   denied('after-release', () => d.call(entry), 'unmapped');
   denied('truncated', () => loadSyntheticElf(image.slice(0, -1)), 'invalid segment bounds');
+  const ext = loadSyntheticElf(contextImage());
+  const threads = new Dispatcher(ext.memory);
+  const a = ext.createThread(0), b = ext.createThread(1);
+  verify('opd', ext.entry === 0x20000 && ext.code === PAGE);
+  verify('tls-zero', ext.memory.read(a.tls + 4, 12).every(x => x === 0));
+  threads.register(ext.code, ({registers: r}, mem) => {
+    const local = mem.read32(r[13]);
+    mem.write32(r[13], local + 1);
+    return mem.read32(r[2]) + local;
+  });
+  verify('toc', threads.call(ext.code, 0, a) === 42);
+  verify('tls-isolation', threads.call(ext.code, 0, a) === 43 &&
+    threads.call(ext.code, 0, b) === 42);
+  for (const addr of [a.tls, b.tls, PAGE, data, boundary]) ext.memory.unmap(addr);
+  verify('context-release', ext.memory.stats.mappedBytes === 0);
   return { scope: 'synthetic-only', checks, initial, peak, final: m.stats,
     loadMs, pairs: 8192, elapsedMs, checksum };
 }

@@ -16,7 +16,7 @@ Abre [el panel local](http://127.0.0.1:8080) y pulsa **Ejecutar prueba WASM**. D
 
 ### Probar el cargador ELF
 
-Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker genera dos segmentos sintéticos, comprueba los permisos de memoria y llama a dos funciones JavaScript registradas. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).
+Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker comprueba dos imágenes sintéticas, permisos de memoria y contextos de ejecución. Pulsa «Comparar en WebGPU» para verificar el dibujo indexado frente a la escena de referencia. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).
 
 ## Explorar el proyecto
 

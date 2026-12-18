@@ -1,7 +1,9 @@
 import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpackRGBA, validatePixels } from './gpu-scene.mjs';
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
-export async function renderProbe(gpu=globalThis.navigator?.gpu){
+export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
+  const draws = commands === null ? null :
+    (await import('./rsx-plan.mjs')).indexedPlan(commands, INDICES.length);
   if(!gpu)throw new Error('WebGPU no disponible');
   const adapter=await gpu.requestAdapter();
   if(!adapter)throw new Error('No hay adaptador WebGPU');
@@ -35,8 +37,12 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu){
     const encoder=device.createCommandEncoder();
     const pass=encoder.beginRenderPass({colorAttachments:[{view:color.createView(),clearValue:{r:0,g:0,b:0,a:1},loadOp:'clear',storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});
     pass.setPipeline(pipeline);pass.setBindGroup(0,bindGroup);pass.setVertexBuffer(0,vertex);pass.setIndexBuffer(index,'uint16');
-    pass.drawIndexed(3,1,0); // near first
-    pass.drawIndexed(6,1,3); // far second; depth must preserve near triangle
+    if (draws) {
+      for (const {first,count} of draws) pass.drawIndexed(count,1,first);
+    } else {
+      pass.drawIndexed(3,1,0); // near first
+      pass.drawIndexed(6,1,3); // far second; depth must preserve near triangle
+    }
     pass.end();
     encoder.copyTextureToBuffer({texture:color},{buffer:readback,bytesPerRow:pitch,rowsPerImage:HEIGHT},[WIDTH,HEIGHT,1]);
     device.queue.submit([encoder.finish()]);

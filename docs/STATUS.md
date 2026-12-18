@@ -123,3 +123,7 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - [Procedimiento y límites](PAGED_MEMORY.md). El lanzador temporal local usó Playwright Core con perfiles aislados y navegadores instalados sin ventana. El primer intento falló al formar la URL local. Tras corregirla, [Chrome](reviews/ELF-chrome.json) y [Edge](reviews/ELF-edge.json) pasaron 15 comprobaciones por Worker y obtuvieron la suma 33550336 en 8.192 pares de escritura y lectura. Una medición por navegador, sin inferir rendimiento del juego.
 - `python tools/check.py` pasó 23 pruebas Python y 143 de Node, incluidas 19 del cargador. El diagnóstico web repite el escenario sintético de Node. Quedan pendientes la referencia nativa y la integración con WASM.
+
+## PET2 y PE-006
+- [Contextos sintéticos](PAGED_MEMORY.md) y [plan gráfico](reviews/PE-006.md). Chrome y Edge pasaron 20 comprobaciones por Worker y la comparación completa de 5.120 píxeles. El lanzador temporal tuvo un fallo al reconocer el separador del resultado gráfico. Se corrigió y repitió la ejecución en ambos navegadores.
+- python tools/check.py pasó 23 pruebas Python y 153 Node. Sin ejecución nativa, instalación ni reinicio.

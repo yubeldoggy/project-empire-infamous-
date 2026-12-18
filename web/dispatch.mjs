@@ -23,12 +23,17 @@ export class Dispatcher {
 
   invalidate(address) { return this.#functions.delete(address); }
 
-  call(address, argument = 0) {
+  call(address, argument = 0, context = undefined) {
     const token = this.#memory.executionToken(address);
     const target = this.#functions.get(address);
     if (!target || target.token !== token) throw new Error('missing or stale function');
     if (this.depth >= this.#limit) throw new RangeError('depth exceeded');
     const registers = this.current ? this.current.registers.slice() : new Uint32Array(32);
+    if (context) {
+      if (this.depth) throw new Error('thread switch during call');
+      registers[2] = context.toc;
+      registers[13] = context.tls;
+    }
     registers[3] = argument;
     const frame = Object.freeze({ pc: address, registers });
     this.#frames.push(frame);

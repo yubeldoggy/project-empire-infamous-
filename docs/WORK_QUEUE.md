@@ -6,7 +6,7 @@
 | PE-003 | Usuario + ChatGPT | Identificar edición disponible y permisos de reutilización de cada repositorio | Registro de procedencia, licencias y región; no publicar | Pendiente |
 | PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | Bloqueada por PE-001/002/003 |
 | PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Bloqueada |
-| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos; no afirmar que corre el juego | Posterior |
+| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. Pendientes FIFO y shaders |
 
 ## Tareas propias de infraestructura
 | ID | Responsable | Tarea | Estado |
@@ -65,7 +65,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-027 | ChatGPT | Trazas y depuración | Hecho: eventos acotados |
 | PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
 | PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
-| PE-030 | Codex | Loader y memoria real | [Cargador sintético y memoria por páginas](PAGED_MEMORY.md) probados en Chrome y Edge. Pendientes segmentos parciales, OPD/TOC/TLS/imports y equivalencia nativa |
+| PE-030 | Codex | Loader y memoria real | [Cargador sintético y memoria por páginas](PAGED_MEMORY.md) probados en Chrome y Edge. OPD/TOC/TLS sintéticos probados. Pendientes segmentos parciales, importaciones y equivalencia nativa |
 | PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
 | PE-033 | Codex | VFS y persistencia real | Pendiente E: conectar backend, lectura acotada, OPFS/IDB real |
