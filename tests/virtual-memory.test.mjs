@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { VirtualMemory, PAGE } from '../web/virtual-memory.mjs';
+
+test('mapping and reading use no backing pages', () => {
+  const m = new VirtualMemory();
+  m.map(PAGE, 2 * PAGE);
+  assert.equal(m.read32(PAGE), 0);
+  assert.deepEqual(m.stats, {mappedBytes: 131072, residentBytes: 0, budgetBytes: 67108864});
+  m.write32(PAGE, 0x12345678);
+  const copy = m.read(PAGE, 4);
+  assert.deepEqual([...copy], [18, 52, 86, 120]);
+  copy.fill(0);
+  assert.equal(m.read32(PAGE), 0x12345678);
+  assert.equal(m.stats.residentBytes, PAGE);
+});
+
+test('cross-page word splits in big-endian order', () => {
+  const m = new VirtualMemory();
+  m.map(PAGE, 2 * PAGE);
+  m.write32(0x1fffe, 0x12345678);
+  assert.deepEqual([...m.read(0x1fffe, 2)], [0x12, 0x34]);
+  assert.deepEqual([...m.read(0x20000, 2)], [0x56, 0x78]);
+  assert.equal(m.read32(0x1fffe), 0x12345678);
+  assert.equal(m.stats.residentBytes, 2 * PAGE);
+});
+
+test('missing or read-only tail leaves first page intact', () => {
+  const m = new VirtualMemory();
+  m.map(PAGE, PAGE);
+  m.write32(0x1fffc, 0xffffffff);
+  assert.throws(() => m.write32(0x1fffe, 0), /unmapped/);
+  assert.equal(m.read32(0x1fffc), 0xffffffff);
+  m.map(2 * PAGE, PAGE, 'r');
+  assert.throws(() => m.write32(0x1fffe, 0), /permission/);
+  assert.equal(m.read32(0x1fffc), 0xffffffff);
+  assert.equal(m.stats.residentBytes, PAGE);
+});
+
+test('budget failure leaves no partial allocation', () => {
+  const m = new VirtualMemory(PAGE);
+  m.map(PAGE, 2 * PAGE);
+  assert.throws(() => m.write32(0x1fffe, 1), /budget/);
+  assert.equal(m.stats.residentBytes, 0);
+  m.write32(PAGE, 99);
+  assert.throws(() => m.write32(2 * PAGE, 1), /budget/);
+  m.unmap(PAGE);
+  assert.equal(m.stats.residentBytes, 0);
+  m.map(PAGE, PAGE);
+  assert.equal(m.read32(PAGE), 0);
+});
+
+test('last address works, wrap and invalid ranges fail', () => {
+  const m = new VirtualMemory();
+  m.map(0xffff0000, PAGE);
+  m.write(0xffffffff, Uint8Array.of(42));
+  assert.equal(m.read(0xffffffff, 1)[0], 42);
+  assert.throws(() => m.read(0xffffffff, 2), /range/);
+  for (const a of [-1, NaN, 1.5, 2 ** 32]) assert.throws(() => m.read32(a), /range/);
+  assert.throws(() => m.read32(0), /unmapped/);
+});
+
+test('reserved windows and ambiguous addresses cannot be claimed by users', () => {
+  const m = new VirtualMemory();
+  for (const a of [0, 0x10000000, 0x10f00000, 0xdf000000])
+    assert.throws(() => m.map(a, PAGE), /reserved/);
+  m.map(0x10f00000, PAGE, 'rw', 'tls');
+  m.map(0xdf000000, PAGE, 'rw', 'callback');
+  assert.throws(() => m.map(PAGE, PAGE, 'rw', 'tls'), /outside/);
+});
+
+test('mapping conflict does not publish a prefix', () => {
+  const m = new VirtualMemory();
+  m.map(2 * PAGE, PAGE);
+  assert.throws(() => m.map(PAGE, 2 * PAGE), /overlap/);
+  assert.throws(() => m.read32(PAGE), /unmapped/);
+  assert.throws(() => m.map(PAGE, PAGE, 'rwx'), /permissions/);
+  assert.throws(() => m.map(PAGE + 1, PAGE), /unaligned/);
+});

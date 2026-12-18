@@ -1,0 +1,131 @@
+export const PAGE = 65536;
+const LIMIT = 2 ** 32;
+const reservations = [
+  [0, PAGE, null],
+  [0x10000000, 0x10010000, null], // main/RSX overlap, unresolved
+  [0x10f00000, 0x11000000, 'tls'],
+  [0xdf000000, 0xe0000000, 'callback'],
+];
+
+function checkRange(address, size) {
+  if (!Number.isInteger(address) || address < 0 || !Number.isInteger(size) ||
+      size <= 0 || size > LIMIT - address) throw new RangeError('invalid range');
+}
+
+function permissions(mode) {
+  if (!['r', 'rw', 'rx'].includes(mode)) throw new Error('invalid permissions');
+}
+
+// Single-owner, synchronous prototype. Map entries describe full guest pages.
+export class VirtualMemory {
+  #pages = new Map();
+  #resident = 0;
+  #budget;
+
+  constructor(budget = 64 * 1024 * 1024) {
+    checkRange(0, budget);
+    if (budget % PAGE) throw new RangeError('unaligned budget');
+    this.#budget = budget;
+  }
+
+  get stats() {
+    return { mappedBytes: this.#pages.size * PAGE, residentBytes: this.#resident,
+      budgetBytes: this.#budget };
+  }
+
+  map(address, size, mode = 'rw', owner = 'user') {
+    checkRange(address, size);
+    permissions(mode);
+    if (address % PAGE || size % PAGE) throw new RangeError('unaligned mapping');
+    if (!['user', 'tls', 'callback'].includes(owner)) throw new Error('invalid owner');
+    for (const [start, end, role] of reservations) {
+      if (address < end && start < address + size && owner !== role) throw new Error('reserved');
+      if (owner === role && (address < start || address + size > end)) throw new Error('outside reservation');
+    }
+    const first = address / PAGE, end = first + size / PAGE;
+    for (let i = first; i < end; i++) {
+      if (this.#pages.has(i)) throw new Error('overlap');
+    }
+    for (let i = first; i < end; i++) {
+      this.#pages.set(i, { mode, owner, bytes: null, token: Symbol() });
+    }
+  }
+
+  #page(address, permission) {
+    const page = this.#pages.get(Math.floor(address / PAGE));
+    if (!page) throw new Error('unmapped');
+    if (permission && !page.mode.includes(permission)) throw new Error('permission denied');
+    return page;
+  }
+
+  protect(address, mode) {
+    checkRange(address, PAGE);
+    if (address % PAGE) throw new RangeError('unaligned page');
+    permissions(mode);
+    const page = this.#page(address);
+    if (page.mode !== mode) {
+      page.mode = mode;
+      page.token = Symbol();
+    }
+  }
+
+  unmap(address) {
+    checkRange(address, PAGE);
+    if (address % PAGE) throw new RangeError('unaligned page');
+    if (this.#page(address).bytes) this.#resident -= PAGE;
+    this.#pages.delete(address / PAGE);
+  }
+
+  executionToken(address) {
+    checkRange(address, 4);
+    if (address % 4) throw new RangeError('unaligned function');
+    return this.#page(address, 'x').token;
+  }
+
+  #chunks(address, size, permission) {
+    checkRange(address, size);
+    const chunks = [];
+    for (let pos = 0; pos < size;) {
+      const offset = (address + pos) % PAGE;
+      const length = Math.min(size - pos, PAGE - offset);
+      chunks.push({ page: this.#page(address + pos, permission), offset, pos, length });
+      pos += length;
+    }
+    return chunks;
+  }
+
+  read(address, size) {
+    const chunks = this.#chunks(address, size, 'r');
+    if (size > this.#budget) throw new RangeError('read buffer exceeds budget');
+    const result = new Uint8Array(size);
+    for (const { page, offset, pos, length } of chunks) {
+      if (page.bytes) result.set(page.bytes.subarray(offset, offset + length), pos);
+    }
+    return result;
+  }
+
+  write(address, data) {
+    if (!(data instanceof Uint8Array)) throw new TypeError('expected Uint8Array');
+    const chunks = this.#chunks(address, data.length, 'w');
+    const missing = chunks.filter(c => !c.page.bytes);
+    if (this.#resident + missing.length * PAGE > this.#budget) throw new RangeError('budget exceeded');
+    // Stage every allocation before changing any page.
+    const buffers = missing.map(() => new Uint8Array(PAGE));
+    missing.forEach(({ page }, i) => { page.bytes = buffers[i]; });
+    this.#resident += buffers.length * PAGE;
+    for (const { page, offset, pos, length } of chunks) {
+      page.bytes.set(data.subarray(pos, pos + length), offset);
+    }
+  }
+
+  read32(address) {
+    return new DataView(this.read(address, 4).buffer).getUint32(0, false);
+  }
+
+  write32(address, value) {
+    if (!Number.isInteger(value) || value < 0 || value >= LIMIT) throw new RangeError('invalid word');
+    const bytes = new Uint8Array(4);
+    new DataView(bytes.buffer).setUint32(0, value, false);
+    this.write(address, bytes);
+  }
+}

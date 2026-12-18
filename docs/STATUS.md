@@ -113,3 +113,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 ## PE-012 y PE-030
 - [Navegadores](reviews/PE-012.md) · Se ejecutó python -m build.pe012 con un lanzador local temporal y Playwright Core ya disponible. Ambos JSON exportados verifican ocho resultados correctos por navegador, OPFS e IndexedDB independientes y cero errores o pendientes. La regresión python tools/check.py pasó 23 pruebas Python y 113 de Node.
 - [Memoria virtual](reviews/PE-030.md) · Diseño y ocho casos de aceptación pendientes de implementación. Queda por contrastar la intersección de memoria principal con RSX en nativo. No se modificó la ABI.
+
+## PE-030 y PE-015 · Prototipos de un solo hilo
+
+- [Memoria por páginas y llamadas](PAGED_MEMORY.md). Siete pruebas de memoria y cuatro de despacho en Node. El ejemplo conserva 0x12345678 tras rechazar la escritura en una página protegida.
+- `python tools/check.py` pasó 23 pruebas Python y 124 de Node. Sin cambios en la ABI ni ejecución del runtime externo. Pendientes validación nativa, integración WASM y pruebas en navegador de estos módulos.

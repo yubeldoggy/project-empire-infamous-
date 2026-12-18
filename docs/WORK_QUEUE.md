@@ -29,7 +29,7 @@
 | ID | Responsable | Tarea | Aceptación | Estado |
 |---|---|---|---|---|
 | PE-014 | ChatGPT | Sonda PPU/SPU upstream | Nativo, WASM base, SIMD habilitado y oráculo | Hecho; 3.675 casos |
-| PE-015 | Codex | Baseline de despacho upstream y spike compatible WASM | Prueba de profundidad, destino ausente, registro e invalidación, restauración de contexto | Pendiente PE-001/002/003 |
+| PE-015 | Codex | Baseline de despacho upstream y spike compatible WASM | Profundidad, destino ausente, registro e invalidación, restauración de contexto | [Prototipo JS probado](PAGED_MEMORY.md). Pendientes equivalencia nativa y WASM |
 | PE-016 | Claude | Revisar sonda CPU y plan FP/DMA/SIMD | Matriz de cobertura, riesgos y nuevas pruebas con rutas | Pendiente, solo revisión |
 
 ## Audio (0.0.10)
@@ -65,7 +65,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-027 | ChatGPT | Trazas y depuración | Hecho: eventos acotados |
 | PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
 | PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
-| PE-030 | Codex | Loader y memoria real | [Diseño y casos de prueba](reviews/PE-030.md). Pendientes implementación, OPD/TOC/TLS/imports y equivalencia nativa |
+| PE-030 | Codex | Loader y memoria real | [Prototipo por páginas](PAGED_MEMORY.md). Pendientes cargador, OPD/TOC/TLS/imports y equivalencia nativa |
 | PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
 | PE-033 | Codex | VFS y persistencia real | Pendiente E: conectar backend, lectura acotada, OPFS/IDB real |

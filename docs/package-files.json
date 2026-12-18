@@ -11,6 +11,7 @@
   "docs/HANDOFF.md",
   "docs/INPUT_FIXTURE.md",
   "docs/MEMORY_API.md",
+  "docs/PAGED_MEMORY.md",
   "docs/PPU_FIXTURE.md",
   "docs/ROADMAP.md",
   "docs/SESSION_FIXTURE.md",
@@ -48,6 +49,8 @@
   "src/storage/README.md",
   "tests/audio.test.mjs",
   "tests/diagnostics.test.mjs",
+  "tests/dispatch.test.mjs",
+  "tests/virtual-memory.test.mjs",
   "tests/gpu-scene.test.mjs",
   "tests/input.test.mjs",
   "tests/integration.test.mjs",
@@ -75,6 +78,7 @@
   "web/audio-pcm.mjs",
   "web/diagnostics-ui.mjs",
   "web/diagnostics.mjs",
+  "web/dispatch.mjs",
   "web/gpu-scene.mjs",
   "web/gpu.mjs",
   "web/index.html",
@@ -96,6 +100,7 @@
   "web/storage-fixture.mjs",
   "web/style.css",
   "web/vfs.mjs",
+  "web/virtual-memory.mjs",
   "web/wasm/empire.wasm",
   "web/worker.mjs"
 ]
