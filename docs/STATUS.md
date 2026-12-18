@@ -127,3 +127,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 ## PET2 y PE-006
 - [Contextos sintéticos](PAGED_MEMORY.md) y [plan gráfico](reviews/PE-006.md). Chrome y Edge pasaron 20 comprobaciones por Worker y la comparación completa de 5.120 píxeles. El lanzador temporal tuvo un fallo al reconocer el separador del resultado gráfico. Se corrigió y repitió la ejecución en ambos navegadores.
 - python tools/check.py pasó 23 pruebas Python y 153 Node. Sin ejecución nativa, instalación ni reinicio.
+
+## PE-033 · Perfil y lectura por bloques
+
+- El verificador local confirmó el perfil de referencia por metadatos. No se guardaron archivos del disco, rutas personales ni volcado de cabeceras en el repositorio.
+- Con datos sintéticos, Chrome y Edge comprobaron selección, resultado y desmontaje. Un Blob simulado de 8 GiB cubrió el cruce de 4 GiB y el último byte sin reservar ese volumen.
+- node --test tests/disc.test.mjs pasó siete pruebas. python tools/check.py pasó 23 pruebas Python y 160 Node. Sin ejecución del juego ni integración del cargador con EBOOT.BIN.

@@ -14,3 +14,17 @@
 
 ## Integración futura
 Codex debe comparar semántica con el filesystem/HLE upstream, mapeo guest, mount points, descriptores, offsets, async/blocking, DMA, caché y presupuesto de memoria. No sustituir el runtime con este fixture. Definir estrategia de almacenamiento de partidas por edición, exportación/backup y recuperación; revisar licencias antes de incorporar componentes. No copiar assets ni descifrar archivos.
+
+## Perfil de disco y lecturas secuenciales
+
+El perfil de referencia requiere BCUS98119, VERSION 02.00, APP_VER 01.00, categoría DG y firma SCE. Se contrastan los identificadores de PARAM.SFO y PS3_DISC.SFB normalizando el guion. Los metadatos están limitados a 64 KiB por archivo y se leen en bloques de 4 KiB. De EBOOT.BIN se solicitan ocho bytes. Se rechazan raíces ambiguas, tablas fuera de límites, datos obligatorios ausentes e identificadores contradictorios. No se comprueban todos los recursos ni la integridad de la copia.
+
+El navegador enumera los archivos de la carpeta elegida (límite de 20.000). El informe de edición se muestra solo en el panel local. Para limitar el acceso a tres rutas concretas, usar la herramienta Node descrita en el README. Códigos de salida 0 para perfil coincidente, 2 para otro perfil legible y 1 para error de lectura o estructura.
+
+El generador asíncrono ReadOnlyVFS.blocks acepta offset y length en bytes, blockSize de 1 a 1.048.576 (65.536 por defecto) y una señal AbortSignal opcional. Usa enteros seguros de JavaScript sin truncar a 32 bits. La última entrega puede ser menor y una longitud cero no produce entregas. Un break evita solicitar el próximo bloque. Si se cancela durante una lectura, se descarta su resultado al terminar. El consumidor debe procesar y soltar cada bloque para mantener acotada la memoria.
+
+```js
+for await (const {offset, bytes} of vfs.blocks(path, {signal})) {
+  await consumir(offset, bytes);
+}
+```

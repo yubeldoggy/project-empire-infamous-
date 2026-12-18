@@ -39,6 +39,7 @@ gpu.addEventListener('click',async()=>{
   finally{gpu.disabled=false;}
 });
 
+import { inspectDisc, discSummary } from './disc.mjs';
 const files=document.querySelector('#local-files'),folder=document.querySelector('#local-folder'),fileOut=document.querySelector('#file-result');
 let mounted=null, mountVersion=0;
 async function mount(input,other){
@@ -47,6 +48,14 @@ async function mount(input,other){
   try{
     const vfs=ReadOnlyVFS.fromFiles(input.files),list=vfs.list();
     if(!list.length){fileOut.textContent='Sin archivos.';return;}
+    if (input === folder && list.some(({path}) => /(^|\/)(PS3_DISC\.SFB$|PS3_GAME\/)/.test(path))) {
+      const result = await inspectDisc(vfs);
+      if (version !== mountVersion) return;
+      mounted = vfs;
+      fileOut.textContent = discSummary(result);
+      fileOut.dataset.state = result.referenceMatch ? 'pass' : 'other';
+      return;
+    }
     const first=list[0],length=Math.min(first.size,65536);
     const hash=await vfs.hashRange(first.path,0,length);
     if(version!==mountVersion)return;

@@ -14,6 +14,10 @@ python tools/serve.py
 
 Abre [el panel local](http://127.0.0.1:8080) y pulsa **Ejecutar prueba WASM**. Después, selecciona **Probar WebGPU** para dibujar una escena de prueba y comprobar el color de siete píxeles. Para detener el servidor, pulsa Ctrl+C en la terminal.
 
+### Identificar una edición en modo de solo lectura
+
+En «Archivos locales», usa «Carpeta» y selecciona el directorio que contiene PS3_DISC.SFB y PS3_GAME. Pulsa «Desmontar» para descartar la selección. También puedes ejecutar `node tools/disc.mjs "ruta a la carpeta del disco"` con Node 24. El [verificador](docs/STORAGE_FIXTURE.md) contrasta la edición y las versiones sin iniciar el juego. Una coincidencia no demuestra compatibilidad de ejecución.
+
 ### Probar el cargador ELF
 
 Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker comprueba dos imágenes sintéticas, permisos de memoria y contextos de ejecución. Pulsa «Comparar en WebGPU» para verificar el dibujo indexado frente a la escena de referencia. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).

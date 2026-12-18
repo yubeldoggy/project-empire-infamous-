@@ -35,6 +35,24 @@ export class ReadOnlyVFS {
     if (bytes.length !== length) throw new Error('Short read');
     return bytes;
   }
+  // Pull one slice at a time. No prefetch or 32-bit truncation of file offsets.
+  async *blocks(path, {offset = 0, length, blockSize = 65536, signal} = {}) {
+    const size = this.#get(path).size;
+    if (length === undefined) length = size - offset;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > size ||
+        !Number.isSafeInteger(length) || length < 0 || length > size - offset ||
+        !Number.isSafeInteger(blockSize) || blockSize < 1 || blockSize > MAX_READ)
+      throw new RangeError('Invalid block range');
+    const end = offset + length;
+    while (offset < end) {
+      signal?.throwIfAborted();
+      const bytes = await this.read(path, offset, Math.min(blockSize, end - offset));
+      signal?.throwIfAborted();
+      const next = offset + bytes.length;
+      yield {offset, bytes};
+      offset = next;
+    }
+  }
   // Hash one bounded range, never imply this represents the entire file.
   async hashRange(path, offset, length, subtle = globalThis.crypto?.subtle) {
     if (!subtle) throw new Error('SHA-256 unavailable');
