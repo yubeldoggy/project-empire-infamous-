@@ -161,3 +161,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - [Seguimiento por intervalos](PAGED_MEMORY.md) y [caché WebGPU](reviews/PE-006.md) verificados con texturas sintéticas. Se mantuvieron los 5.120 píxeles de referencia y cambiaron los 583 previstos al modificar el texel.
 - node --test tests/texture-cache.test.mjs pasó nueve pruebas. python tools/check.py pasó 25 de Python y 194 de Node. Chrome y Edge redujeron las cargas de textura de cinco a dos en la secuencia de prueba.
+
+## PE-033 y PE-006 · Caché PSARC y cámara 3D
+
+- Ocho pruebas nuevas para [caché de bloques](STORAGE_FIXTURE.md) y [transformaciones](reviews/PE-006.md). Datos sintéticos exclusivamente.
+- Las primeras capturas de restablecimiento diferían. Con el lienzo completo visible y el encuadre final, el giro y el zoom cambiaron la imagen y el restablecimiento reprodujo la inicial en Chrome y Edge.

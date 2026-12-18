@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Distrito nocturno · Project Empire</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f1b;color:#e9f2ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:clamp(15px,4vw,48px)}
+header,nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+a,small{color:#74e7e8}small{letter-spacing:.17em;font:600 12px monospace}h1{font-size:clamp(28px,5vw,52px);letter-spacing:-.05em;margin:12px 0}
+figure{margin:0;background:#111e32;border:1px solid #30415c;border-radius:16px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none;cursor:grab;background:linear-gradient(#101830,#34436e 60%,#142d47)}
+canvas:active{cursor:grabbing}output{font:14px monospace;color:#9ef0ef}button{font:inherit;border:1px solid #536789;background:#172740;padding:8px 14px;color:white;border-radius:8px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#8ceced;color:#091729}label{display:grid;font-size:14px;gap:6px;flex:1;min-width:135px}input{width:100%;accent-color:#80ecea}
+.controls{padding:20px}p{color:#afbfd8}nav{margin-bottom:18px}
+</style>
+<main>
+<nav><small>PROJECT EMPIRE / LAB 3D</small><a href="./">Volver al panel</a></nav>
+<header><h1>Distrito nocturno</h1><output id="status">Iniciando WebGPU…</output></header>
+<figure>
+<canvas width="1280" height="720" tabindex="0" aria-label="Maqueta urbana 3D. Usa las flechas para girar y las teclas más y menos para acercarte o alejarte."></canvas>
+<div class="controls">
+<label>Órbita<input id="yaw" type="range" min="-180" max="180" value="34"></label>
+<label>Altura angular<input id="pitch" type="range" min="8" max="82" value="27"></label>
+<label>Distancia<input id="radius" type="range" min="8" max="32" step=".1" value="21"></label>
+<button id="spin" aria-pressed="false">Giro automático</button><button id="reset">Restablecer</button>
+</div></figure>
+<p>Arrastra para girar y usa la rueda para acercarte. La escena se genera con geometría y texturas de prueba.</p>
+</main><script type="module" src="./city.mjs"></script>
+</html>

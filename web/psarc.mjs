@@ -27,7 +27,8 @@ async function inflate(bytes, expected) {
 }
 
 // Restricted unencrypted PSARC subset. Index by entry number, never by a host path.
-export async function openArchive(vfs, path) {
+export async function openArchive(vfs, path, {cacheBytes = 4 * MAX_READ} = {}) {
+  check(Number.isSafeInteger(cacheBytes) && cacheBytes >= 0, 'invalid cache budget');
   const size = vfs.stat(path).size;
   check(size >= 32, 'short header');
   const header = await vfs.read(path, 0, 32);
@@ -65,6 +66,50 @@ export async function openArchive(vfs, path) {
     check(Number.isInteger(id) && id >= 0 && id < count, 'unknown entry');
     return entries[id];
   }
+  // Entries are private to this archive. Raw ranges still use direct reads.
+  const cache = new Map(), pending = new Map();
+  const counters = {hits:0, joined:0, loads:0, failures:0, evictions:0, bytes:0};
+  let generation = 0;
+  function clearCache() {
+    generation++;
+    cache.clear();
+    pending.clear();
+    counters.bytes = 0;
+  }
+  async function decoded(offset, stored, expected) {
+    const key = [offset,stored,expected].join('/');
+    const hit = cache.get(key);
+    if (hit) {
+      cache.delete(key);
+      cache.set(key, hit);
+      counters.hits++;
+      return hit;
+    }
+    if (pending.has(key)) {
+      counters.joined++;
+      return pending.get(key);
+    }
+    counters.loads++;
+    const epoch = generation;
+    const task = (async () => {
+      const bytes = await inflate(await vfs.read(path, offset, stored), expected);
+      if (epoch === generation && expected <= cacheBytes) {
+        while (counters.bytes + expected > cacheBytes) {
+          const oldest = cache.keys().next().value;
+          counters.bytes -= cache.get(oldest).length;
+          cache.delete(oldest);
+          counters.evictions++;
+        }
+        cache.set(key, bytes);
+        counters.bytes += expected;
+      }
+      return bytes;
+    })();
+    pending.set(key, task);
+    try { return await task; }
+    catch (error) { counters.failures++; throw error; }
+    finally { if (pending.get(key) === task) pending.delete(key); }
+  }
   async function read(id, start, length) {
     const entry = stat(id);
     check(Number.isSafeInteger(start) && start >= 0 && Number.isInteger(length) &&
@@ -79,12 +124,13 @@ export async function openArchive(vfs, path) {
       const take = Math.min(length - pos, expected - skip);
       if (stored === expected) output.set(await vfs.read(path, offset + skip, take), pos);
       else {
-        const bytes = await inflate(await vfs.read(path, offset, stored), expected);
+        const bytes = await decoded(offset, stored, expected);
         output.set(bytes.subarray(skip, skip + take), pos);
       }
       pos += take;
     }
     return output;
   }
-  return Object.freeze({version, codec:'zlib', count, blocks, toc, stat, read});
+  return Object.freeze({version, codec:'zlib', count, blocks, toc, stat, read, clearCache,
+    get cacheStats() { return {...counters, entries:cache.size, limit:cacheBytes}; }});
 }

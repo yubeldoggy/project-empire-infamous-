@@ -18,6 +18,10 @@ Abre [el panel local](http://127.0.0.1:8080) y pulsa **Ejecutar prueba WASM**. D
 
 En «Archivos locales», usa «Carpeta» y selecciona el directorio que contiene PS3_DISC.SFB y PS3_GAME. Pulsa «Desmontar» para descartar la selección. También puedes ejecutar `node tools/disc.mjs "ruta a la carpeta del disco"` con Node 24. El [verificador](docs/STORAGE_FIXTURE.md) contrasta la edición y las versiones sin iniciar el juego. Una coincidencia no demuestra compatibilidad de ejecución.
 
+### Explorar Distrito nocturno
+
+Con el servidor activo abre [la escena WebGPU](http://127.0.0.1:8080/city.html). Arrastra para girar, usa la rueda para ajustar la distancia o activa el giro automático. Con el lienzo enfocado también funcionan las flechas y las teclas + y −. La maqueta es original y se genera localmente.
+
 ### Probar el cargador ELF
 
 Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker comprueba tres imágenes sintéticas, permisos por región, contextos de ejecución e importaciones por biblioteca y NID. Pulsa «Comparar en WebGPU» para verificar el dibujo indexado y ver cuántas transferencias evita la caché de texturas. Pulsa «Probar shaders» para comparar el color original con la textura invertida e iluminada. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).

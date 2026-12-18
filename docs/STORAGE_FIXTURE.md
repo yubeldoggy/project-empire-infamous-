@@ -42,3 +42,11 @@ Subconjunto experimental basado en la [descripción de PSARC](https://www.psdevw
 Ejecutar con Node 24 mediante `node tools/audit-psarc.mjs "directorio de paquetes"`. Recorre subdirectorios, omite enlaces simbólicos y muestra resultados en la terminal sin guardar informes. El lector recibe una vista limitada al índice. El tamaño total del archivo se usa para validar límites sin leer los bloques de recursos. Un código de salida distinto de cero indica archivos rechazados o ausencia de paquetes.
 
 En la copia BCUS98119 se aceptaron las estructuras de dos paquetes .psarc_s y nueve .psarc. Las once cabeceras indican versión 1.3, zlib y bloques de 64 KiB. Total de 80.969 entradas de índice y 2.650.900 bytes de cabeceras e índices. El recuento incluye entradas internas y no equivale a recursos únicos. No se comprobó la descompresión ni la integridad de cada recurso.
+
+## Caché de bloques PSARC
+
+openArchive(vfs, path, {cacheBytes}) conserva bloques zlib ya descomprimidos por archivo abierto. El límite predeterminado es 4 MiB. Cero desactiva la retención. Los bloques sin compresión conservan la lectura directa por rango. Una clave combina desplazamiento, tamaño almacenado y tamaño esperado. Las solicitudes concurrentes de la misma clave comparten una operación y reciben copias independientes.
+
+El límite se aplica a los datos retenidos. Índice, resultados y descompresiones en curso consumen memoria adicional. Al llenarse, se descarta el bloque usado menos recientemente. Los fallos no se guardan. clearCache() descarta los bloques sin cancelar lecturas activas e impide que una descompresión anterior repueble la caché. cacheStats muestra contadores acumulados y ocupación actual.
+
+La prueba sintética de tests/cache-camera.test.mjs solicita los bloques 0, 1, 0, 1, 0, 2, 0, 2. Sin retención hay ocho lecturas de datos y con 128 KiB hay tres, cinco aciertos y una expulsión. Se excluyen las lecturas de cabeceras. El resultado no estima tiempos del juego.
