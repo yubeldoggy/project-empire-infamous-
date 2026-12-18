@@ -48,3 +48,20 @@ cmake --build build/empire-native --target ps3recomp_boot_smoke --parallel 2
 
 ## Distribución
 El ZIP de Empire solo incluye nuestra sonda y documentación; no contiene `ppu_recomp.h`, ELF upstream, NID generado, ejecutables de prueba ni código del juego. El usuario aporta el repositorio de referencia. La raíz de upstream declara MIT; revisar licencias de terceros y de cada port antes de publicar. No se asigna licencia a nuestro código sin decisión del propietario.
+
+## PE-004 · Preparación de Emscripten
+
+Ejecutar desde la raíz con Python y Node. Los dos primeros comandos funcionan sin SDK.
+
+```powershell
+python tools/plan_emcc.py
+node tools/verify-wasm.mjs
+```
+
+El plan muestra argumentos para los perfiles escalar y SIMD128. Ambos compilan el núcleo C17 propio y su prueba PPU sintética. Comparten la lista de exportaciones de tools/build_wasm.py. El verificador comprueba la interfaz del binario existente, ausencia de importaciones del anfitrión, lecturas big-endian, enteros de 64 bits, límites y suma de 8.192 operaciones. La inicialización de cada instancia se comparte entre las pruebas básicas, la medición de memoria y la integración en Worker.
+
+Cuando exista un SDK activo, ejecutar `python tools/plan_emcc.py --build`. El script compila en un directorio temporal y comprueba ambos resultados antes de guardarlos en build/pe004/scalar.wasm y build/pe004/simd128.wasm. Conserva web/wasm/empire.wasm. Según la [guía de compilación](https://emscripten.org/docs/compiling/Building-Projects.html), los módulos independientes sin entrada necesitan inicialización. El verificador exige _initialize en los nuevos perfiles y el adaptador la invoca una vez por instancia cuando existe.
+
+La [opción SIMD128](https://emscripten.org/docs/porting/simd.html) habilita vectorización. Falta comprobar qué instrucciones se generan realmente. Conservar la vía escalar como referencia para SSE4.1 y probar operaciones AVX2 de 256 bits como dos vectores de 128, verificando las permutaciones entre mitades. No pasar banderas x86 al compilador web.
+
+Esta preparación evita SDL2, bibliotecas gráficas nativas, pilas ucontext y reservas mmap. Los generadores se ejecutarían en el anfitrión. Quedan pendientes la compilación con emcc, la equivalencia nativa y la selección de una función autorizada de referencia. Véase [PE-002](reviews/PE-002.md).

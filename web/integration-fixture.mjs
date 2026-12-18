@@ -1,3 +1,4 @@
+import {instantiateCore} from './wasm-core.mjs';
 import {validateConfig} from './session-config.mjs';
 import {createGuestMemory} from './memory.mjs';
 import {ReadOnlyVFS} from './vfs.mjs';
@@ -8,7 +9,7 @@ import {keyboardState,encodePad} from './input-pad.mjs';
 import {StereoRing,decodeGuestStereo} from './audio-pcm.mjs';
 export async function runIntegration(bytes,settings={}){
   const config=validateConfig(settings),trace=createTrace(config.traceLimit);
-  const {instance}=await WebAssembly.instantiate(bytes,{}),e=instance.exports;
+  const e = await instantiateCore(bytes);
   if(e.empire_abi_version()!==1)throw new Error('ABI incompatible');
   const mem=createGuestMemory(e);mem.reset();const scheduler=new FixtureScheduler(),services=createServices(mem,()=>BigInt(scheduler.tick));
   const source=new Uint8Array([0x12,0x34,0x56,0x78]);

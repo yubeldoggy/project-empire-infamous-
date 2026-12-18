@@ -150,3 +150,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - [Segmentos parciales y resolución sintética](PAGED_MEMORY.md). Nueve pruebas nuevas de regiones y enlaces. python tools/check.py pasó 23 de Python y 181 de Node.
 - [Chrome](reviews/PET3-chrome.json) y [Edge](reviews/PET3-edge.json) pasaron 28 comprobaciones cada uno en un Worker. Ocho de ellas corresponden a PET3. Las cifras de memoria y tiempos del informe siguen midiendo PET1.
 - Sin acceso al juego ni cambios en la ABI WASM. Pendientes formato de importaciones real, equivalencia nativa y ejecución WASM.
+
+## PE-004 y PE-006 · Preparación de compilación y WGSL
+
+- [Plan de Emscripten](UPSTREAM_INTEGRATION.md) generado sin compilar. Faltan emcc, emcmake, CMake, Clang y wasm-ld en PATH. El WASM existente pasó tools/verify-wasm.mjs con suma 3932483584. No se reemplazó el binario.
+- [Shaders sintéticos](reviews/PE-006.md) validados en Chrome y Edge, junto con la carga del WASM existente y seis comprobaciones de integración en Worker.
+- python tools/check.py pasó 25 pruebas Python y 185 de Node. Sin instalación, reinicio ni acceso a archivos del juego.

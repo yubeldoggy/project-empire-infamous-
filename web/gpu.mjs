@@ -1,8 +1,10 @@
+import {compileShader} from './shader-ir.mjs';
 import { fifoTexture, textureBank } from './texture-memory.mjs';
 import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpackRGBA, validatePixels } from './gpu-scene.mjs';
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
-export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null){
+export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null, program=null){
+  const code = program === null ? SHADER : compileShader(program);
   const state = commands instanceof Uint8Array ?
     (await import('./rsx-plan.mjs')).fifoPlan(commands, VERTICES.length / 5, INDICES.length) : null;
   const draws = state ? state.draws : commands === null ? null :
@@ -30,7 +32,7 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, 
     const sampler=device.createSampler({magFilter:'nearest',minFilter:'nearest'});
     const color=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}));
     const depth=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT}));
-    const shader=device.createShaderModule({code:SHADER});
+    const shader=device.createShaderModule({code});
     const messages=await shader.getCompilationInfo();
     const errors=messages.messages.filter(m=>m.type==='error');
     if(errors.length)throw new Error(errors.map(m=>m.message).join('\n'));

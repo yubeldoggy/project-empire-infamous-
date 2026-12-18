@@ -1,0 +1,8 @@
+{
+  "browser": "chrome",
+  "version": "159.0.8154.110",
+  "headless": true,
+  "shader": "PASS · base idéntica: sí · iluminación: 5120/5120",
+  "wasm": "PASS · ABI 1 · Worker + WASM\nBytes big-endian: 89abcdef · Límites: OK\nMemoria sintética: 65536 bytes · 64 bits: OK\nFixture PPU: OK · r6=82 · CIA=0x118",
+  "integration": "PASS · 6/6 comprobaciones · 3 pasos sintéticos\n{\"dropped\":0,\"entries\":[{\"event\":\"load\",\"tick\":0},{\"event\":\"write\",\"tick\":0},{\"event\":\"input\",\"tick\":1},{\"event\":\"audio\",\"tick\":1},{\"event\":\"read\",\"tick\":2},{\"event\":\"done\",\"tick\":3}]}"
+}

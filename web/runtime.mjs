@@ -1,8 +1,8 @@
+import {instantiateCore} from './wasm-core.mjs';
 import { probePpu } from './ppu-fixture.mjs';
 import { createGuestMemory } from './memory.mjs';
 export async function inspectWasm(bytes) {
-  const { instance } = await WebAssembly.instantiate(bytes, {});
-  const e=instance.exports;
+  const e = await instantiateCore(bytes);
   if(e.empire_abi_version()!==1) throw new Error('ABI incompatible');
   const selfTest=e.empire_self_test()===1;
   e.empire_reset();
@@ -21,7 +21,7 @@ export async function inspectWasm(bytes) {
 
 // Microbenchmark of the existing synthetic arena, not a PS3 or game performance test.
 export async function benchmarkWasm(bytes, now=()=>performance.now()){
-  const {instance}=await WebAssembly.instantiate(bytes,{}),e=instance.exports;
+  const e = await instantiateCore(bytes);
   if(e.empire_abi_version()!==1)throw new Error('ABI incompatible');
   const mem=createGuestMemory(e),iterations=8192;
   if(mem.size<iterations*4)throw new Error('Arena too small');

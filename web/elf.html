@@ -18,12 +18,39 @@
   <div>Textura original<canvas id="original" width="80" height="64"></canvas></div>
   <div>Tras cambiar un texel<canvas id="changed" width="80" height="64"></canvas></div>
 </div>
+<h2>Traducción experimental a WGSL</h2>
+<p>La segunda imagen invierte la coordenada horizontal de la textura y aplica iluminación difusa al 40 %.</p>
+<button id="shader-run">Probar shaders</button>
+<output id="shader-result" aria-live="polite"></output>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem">
+  <div>Color original<canvas id="plain" width="80" height="64"></canvas></div>
+  <div>Textura invertida e iluminada<canvas id="lit" width="80" height="64"></canvas></div>
+</div>
 <a href="./">Volver al panel</a>
 </main>
 <script type="module">
 import { textureBank } from './texture-memory.mjs';
 import { renderProbe, presentProbe } from './gpu.mjs';
 import { sceneCommands, sceneFIFO } from './rsx-plan.mjs';
+import { passthrough, lit, verifyLighting } from './shader-ir.mjs';
+const shaderRun = document.querySelector('#shader-run');
+const shaderResult = document.querySelector('#shader-result');
+shaderRun.onclick = async () => {
+  shaderRun.disabled = true;
+  shaderResult.textContent = 'Compilando…';
+  try {
+    const reference = await renderProbe();
+    const plain = await renderProbe(navigator.gpu,sceneFIFO(),null,passthrough);
+    const shaded = await renderProbe(navigator.gpu,sceneFIFO(),null,lit);
+    presentProbe(document.querySelector('#plain'), plain);
+    presentProbe(document.querySelector('#lit'), shaded);
+    const same = reference.ok && plain.ok && reference.pixels.every((x,i)=>plain.pixels[i]===x);
+    const {pixels, mismatches} = verifyLighting(reference.pixels, shaded.pixels);
+    shaderResult.textContent = (same && !mismatches ? 'PASS' : 'FAIL') +
+      ' · base idéntica: ' + (same ? 'sí' : 'no') + ' · iluminación: ' + (pixels-mismatches) + '/' + pixels;
+  } catch (error) { shaderResult.textContent = error.message; }
+  finally { shaderRun.disabled = false; }
+};
 const compare = document.querySelector('#compare');
 const comparison = document.querySelector('#comparison');
 compare.onclick = async () => {
