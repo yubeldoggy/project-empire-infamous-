@@ -118,3 +118,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - [Memoria por páginas y llamadas](PAGED_MEMORY.md). Siete pruebas de memoria y cuatro de despacho en Node. El ejemplo conserva 0x12345678 tras rechazar la escritura en una página protegida.
 - `python tools/check.py` pasó 23 pruebas Python y 124 de Node. Sin cambios en la ABI ni ejecución del runtime externo. Pendientes validación nativa, integración WASM y pruebas en navegador de estos módulos.
+
+## PE-030 y PE-015 · Carga sintética y pruebas de navegador
+
+- [Procedimiento y límites](PAGED_MEMORY.md). El lanzador temporal local usó Playwright Core con perfiles aislados y navegadores instalados sin ventana. El primer intento falló al formar la URL local. Tras corregirla, [Chrome](reviews/ELF-chrome.json) y [Edge](reviews/ELF-edge.json) pasaron 15 comprobaciones por Worker y obtuvieron la suma 33550336 en 8.192 pares de escritura y lectura. Una medición por navegador, sin inferir rendimiento del juego.
+- `python tools/check.py` pasó 23 pruebas Python y 143 de Node, incluidas 19 del cargador. El diagnóstico web repite el escenario sintético de Node. Quedan pendientes la referencia nativa y la integración con WASM.

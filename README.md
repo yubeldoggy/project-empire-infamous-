@@ -14,6 +14,10 @@ python tools/serve.py
 
 Abre [el panel local](http://127.0.0.1:8080) y pulsa **Ejecutar prueba WASM**. Después, selecciona **Probar WebGPU** para dibujar una escena de prueba y comprobar el color de siete píxeles. Para detener el servidor, pulsa Ctrl+C en la terminal.
 
+### Probar el cargador ELF
+
+Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker genera dos segmentos sintéticos, comprueba los permisos de memoria y llama a dos funciones JavaScript registradas. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).
+
 ## Explorar el proyecto
 
 | Carpeta | Contenido |

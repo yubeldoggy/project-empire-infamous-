@@ -53,3 +53,21 @@ La escritura comprueba todas las páginas antes de copiar. Si falta permiso, una
 - El caso de profundidad se inspira en runtime/ppu/tests/test_ppu_dispatch_depth.cpp de la referencia 0.20.0. No se ha verificado equivalencia nativa. Faltan registros PPU de 64 bits, fibras, OPD, TOC, TLS, ejecución WASM y conexión con el cargador.
 
 Pruebas dirigidas con `node --test tests/virtual-memory.test.mjs tests/dispatch.test.mjs`.
+
+## Carga experimental en un Worker
+
+Ejecuta `python tools/serve.py`, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Cada ejecución usa una memoria privada que solo se entrega al despachador tras validar y copiar la imagen completa. El Worker se cierra al terminar o al superar 15 segundos.
+
+La imagen interna contiene dos segmentos PT_LOAD. El primero guarda ocho bytes de marcadores en una página de lectura y ejecución. El segundo empieza con el número 41 y abarca dos páginas de lectura y escritura. La zona sin datos iniciales (BSS) se lee como ceros. El despachador llama a una función JavaScript registrada que invoca otra para sumar uno y devolver 42. Los bytes de la imagen nunca se ejecutan.
+
+| Momento | Espacio mapeado | Bloques de datos |
+| --- | ---: | ---: |
+| Tras cargar y comprobar los ceros | 192 KiB | 128 KiB |
+| Tras escribir entre la segunda y tercera página | 192 KiB | 192 KiB |
+| Tras liberar | 0 KiB | 0 KiB |
+
+La contabilidad excluye el motor de JavaScript, la imagen, los descriptores y las copias temporales. El presupuesto del cargador limita el tamaño mapeado total, incluso las páginas que todavía no tienen bloque.
+
+El formato de laboratorio exige la marca PET1 en el relleno de la cabecera ELF64 big-endian PPC64. La marca identifica el formato y no autentica su origen. Solo se admiten segmentos PT_LOAD de páginas completas sin solapamientos y con permisos R, RW o RX. La entrada debe corresponder a cuatro bytes inicializados en RX. No se admiten PT_TLS, OPD, importaciones ni reubicaciones. No se ha establecido compatibilidad con archivos comerciales ni con la imagen de prueba original de PS3Recomp.
+
+Para comprobar las entradas inválidas y la integración en Node, ejecutar `node --test tests/elf-loader.test.mjs`.

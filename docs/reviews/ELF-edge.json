@@ -1,0 +1,43 @@
+{
+  "browser": "edge",
+  "version": "159.0.4402.55",
+  "headless": true,
+  "ok": true,
+  "scope": "synthetic-only",
+  "checks": [
+    "segments",
+    "zero-fill",
+    "lazy-bss",
+    "code-write",
+    "data-execute",
+    "unknown-target",
+    "restore",
+    "nested-call",
+    "cross-page",
+    "protected-tail",
+    "no-partial-write",
+    "checksum",
+    "release",
+    "after-release",
+    "truncated"
+  ],
+  "initial": {
+    "mappedBytes": 196608,
+    "residentBytes": 131072,
+    "budgetBytes": 67108864
+  },
+  "peak": {
+    "mappedBytes": 196608,
+    "residentBytes": 196608,
+    "budgetBytes": 67108864
+  },
+  "final": {
+    "mappedBytes": 0,
+    "residentBytes": 0,
+    "budgetBytes": 67108864
+  },
+  "loadMs": 1.1699999570846558,
+  "pairs": 8192,
+  "elapsedMs": 26.75,
+  "checksum": 33550336
+}

@@ -65,7 +65,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-027 | ChatGPT | Trazas y depuración | Hecho: eventos acotados |
 | PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
 | PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
-| PE-030 | Codex | Loader y memoria real | [Prototipo por páginas](PAGED_MEMORY.md). Pendientes cargador, OPD/TOC/TLS/imports y equivalencia nativa |
+| PE-030 | Codex | Loader y memoria real | [Cargador sintético y memoria por páginas](PAGED_MEMORY.md) probados en Chrome y Edge. Pendientes segmentos parciales, OPD/TOC/TLS/imports y equivalencia nativa |
 | PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
 | PE-033 | Codex | VFS y persistencia real | Pendiente E: conectar backend, lectura acotada, OPFS/IDB real |
