@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {inspectWasm} from '../web/runtime.mjs';
+const bytes=await readFile(new URL('../web/wasm/empire.wasm',import.meta.url));
+const make=async()=> (await WebAssembly.instantiate(bytes,{})).instance.exports;
+test('ABI and original synthetic probe',async()=>{assert.equal((await inspectWasm(bytes)).ok,true);});
+test('memory endianness and unsigned roundtrip',async()=>{const e=await make();assert.equal(e.empire_write_be32(1,0xfedcba98),1);assert.equal(e.empire_read_be32(1)>>>0,0xfedcba98);assert.deepEqual([...new Uint8Array(e.memory.buffer,e.empire_memory_ptr()+1,4)],[254,220,186,152]);});
+test('last valid offset and overflow rejection',async()=>{const e=await make();const end=e.empire_memory_size();assert.equal(e.empire_write_be32(end-4,42),1);for(const offset of [end-3,end,-1,-4]){assert.equal(e.empire_range_ok(offset),0);assert.equal(e.empire_write_be32(offset,99),0);}assert.equal(e.empire_read_be32(end-4),42);});
+test('reset clears all bytes',async()=>{const e=await make();const last=e.empire_memory_size()-4;e.empire_write_be32(last,-1);e.empire_reset();assert.equal(e.empire_read_be32(last),0);});
+test('no host imports',async()=>{const m=await WebAssembly.compile(bytes);assert.deepEqual(WebAssembly.Module.imports(m),[]);});

@@ -1,0 +1,64 @@
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from tools.inspect_elf import inspect, HEADER, PROGRAM
+
+
+def fixture(*, ident=None, entry=0x1000, machine=21, phoff=64, count=2, off=0x100, va=0x1000, filesz=16, memsz=32, align=0x100):
+    ident = ident or b'\x7fELF\x02\x02\x01' + bytes(9)
+    header = HEADER.pack(ident, 2, machine, 1, entry, phoff, 0, 0, 64, 56, count, 0, 0, 0)
+    load = PROGRAM.pack(1, 5, off, va, 0, filesz, memsz, align)
+    tls = PROGRAM.pack(7, 4, 0x100, 0x1000, 0, 4, 8, 4)
+    return (header + load + tls).ljust(0x100, b'\0') + bytes(16)
+
+
+class TestInspectElf(unittest.TestCase):
+    def run_fixture(self, data):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'synthetic.elf'
+            path.write_bytes(data)
+            return inspect(path)
+
+    def test_valid(self):
+        result = self.run_fixture(fixture())
+        self.assertEqual(result['entry'], 0x1000)
+        self.assertEqual(result['highest_load_end_exclusive'], 0x1020)
+        self.assertEqual([s['zero_fill_bytes'] for s in result['segments']], [16, 4])
+
+    def test_truncated(self):
+        with self.assertRaises(ValueError): self.run_fixture(b'\x7fELF')
+
+    def test_self_rejected(self):
+        with self.assertRaises(ValueError): self.run_fixture(b'SCE\0' + bytes(80))
+
+    def test_little_endian_rejected(self):
+        with self.assertRaises(ValueError): self.run_fixture(fixture(ident=b'\x7fELF\x02\x01\x01'+bytes(9)))
+
+    def test_wrong_machine(self):
+        with self.assertRaises(ValueError): self.run_fixture(fixture(machine=62))
+
+    def test_invalid_table(self):
+        for params in ({'phoff': 999}, {'count': 0}, {'count': 5000}):
+            with self.subTest(params=params), self.assertRaises(ValueError): self.run_fixture(fixture(**params))
+
+    def test_invalid_file_range(self):
+        for params in ({'off': 0x200}, {'filesz': 64, 'memsz': 64}, {'memsz': 8}):
+            with self.subTest(params=params), self.assertRaises(ValueError): self.run_fixture(fixture(**params))
+
+    def test_guest_overflow(self):
+        with self.assertRaises(ValueError): self.run_fixture(fixture(va=0xffffff00, memsz=0x200))
+
+    def test_bad_alignment(self):
+        for params in ({'align': 3}, {'va': 0x1001}):
+            with self.subTest(params=params), self.assertRaises(ValueError): self.run_fixture(fixture(**params))
+
+    def test_entry_unmapped(self):
+        with self.assertRaises(ValueError): self.run_fixture(fixture(entry=0x9999))
+
+    def test_missing_load(self):
+        data = bytearray(fixture()); struct.pack_into('>I', data, 64, 0)
+        with self.assertRaises(ValueError): self.run_fixture(data)
+
+
+if __name__ == '__main__': unittest.main()

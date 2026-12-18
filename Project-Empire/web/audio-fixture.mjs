@@ -1,0 +1,13 @@
+import {StereoRing,makeTone,GUEST_RATE,BLOCK_FRAMES,gainStereo} from './audio-pcm.mjs';
+function fillBuffer(context,pcm){const b=context.createBuffer(2,pcm.length/2,GUEST_RATE);for(let c=0;c<2;c++){const data=b.getChannelData(c);for(let i=0;i<data.length;i++)data[i]=pcm[i*2+c];}return b;}
+export function prepareAudioFixture(){const pcm=makeTone(),ring=new StereoRing(pcm.length/2);for(let i=0;i<pcm.length;i+=BLOCK_FRAMES*2){if(!ring.push(pcm.subarray(i,i+BLOCK_FRAMES*2)))throw Error('Unexpected full ring');}const output=ring.pull(pcm.length/2);return {pcm:output,stats:ring.stats()};}
+export async function runAudioProbe(env=globalThis){const Offline=env.OfflineAudioContext;if(typeof Offline!=='function')throw Error('OfflineAudioContext unavailable');const {pcm,stats}=prepareAudioFixture(),frames=pcm.length/2,gain=0.5,expected=gainStereo(pcm,gain);
+  const context=new Offline(2,frames,GUEST_RATE),source=context.createBufferSource(),volume=context.createGain();source.buffer=fillBuffer(context,pcm);volume.gain.value=gain;source.connect(volume);volume.connect(context.destination);source.start(0);
+  const rendered=await context.startRendering();let maxError=0,samplesOK=0;for(let c=0;c<2;c++){const channel=rendered.getChannelData(c);if(channel.length!==frames)throw Error('Unexpected channel length');for(let i=0;i<frames;i++){const error=Math.abs(channel[i]-expected[i*2+c]);if(Number.isFinite(error)){maxError=Math.max(maxError,error);if(error<=1e-5)samplesOK++;}else maxError=Infinity;}}
+  return {ok:samplesOK===pcm.length&&rendered.sampleRate===GUEST_RATE&&rendered.numberOfChannels===2,frames,samplesOK,samplesTotal:pcm.length,maxError,sampleRate:rendered.sampleRate,underrun:stats.underrun};
+}
+// User gesture only. A finite tone, not live guest streaming; always close the context.
+export async function playAudioTone(env=globalThis){const Audio=env.AudioContext;if(typeof Audio!=='function')throw Error('AudioContext unavailable');const context=new Audio();let timer;
+  try{await Promise.race([context.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio resume timeout')),3000);})]);clearTimeout(timer);if(context.state!=='running')throw Error('Audio output not running');const pcm=makeTone(GUEST_RATE/4),source=context.createBufferSource();source.buffer=fillBuffer(context,pcm);source.connect(context.destination);await new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(Error('Audio playback timeout')),3000);source.onended=resolve;source.start();});return {sampleRate:context.sampleRate,frames:pcm.length/2};}
+  finally{clearTimeout(timer);await context.close();}
+}

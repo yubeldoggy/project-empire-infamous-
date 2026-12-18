@@ -1,0 +1,76 @@
+# Cola de trabajo: una tarea por agente
+| ID | Responsable | Tarea | Aceptación | Estado |
+|---|---|---|---|---|
+| PE-001 | Codex | Baseline upstream: leer CMakeLists, localizar target ps3recomp_boot_smoke, identificar dependencias, reproducirlo en Linux/WSL en copia de trabajo separada (target UNIX-only) | Comandos, versión, salida, errores reales y archivos implicados en STATUS; no tocar núcleo web | Bloqueado localmente: SDL2; siguiente en Linux/WSL |
+| PE-002 | Claude | Auditoría de portabilidad de ppu_loader.cpp, ppu_memory.h, spu_helpers.h, host_fiber y CMake | Matriz API/archivo/alternativa WASM/prueba; solo docs/reviews | Paralela a PE-001 |
+| PE-003 | Usuario + ChatGPT | Identificar edición disponible y permisos de reutilización de cada repositorio | Registro de procedencia, licencias y región; no publicar | Pendiente |
+| PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | Bloqueada por PE-001/002/003 |
+| PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Bloqueada |
+| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos; no afirmar que corre el juego | Posterior |
+
+## Tareas propias de infraestructura
+| ID | Responsable | Tarea | Estado |
+|---|---|---|---|
+| PE-007 | ChatGPT | Memoria sintética comprobada 8/16/32/64 bits, contrato y regresión | Hecho en 0.0.3 |
+| PE-008 | ChatGPT / revisión Claude | Definir fixture de estado PPU y resultados esperados compatibles con el smoke upstream; no desarrollar un segundo emulador | Fixture propio terminado 0.0.4; contraste real pendiente PE-004 |
+
+| PE-009 | ChatGPT / revisión Codex | Fixture independiente WebGPU con geometría indexada, textura, profundidad y oráculo de píxeles; no traducir RSX | Implementado en 0.0.5; Node OK, GPU real pendiente |
+
+| PE-010 | ChatGPT / revisión Codex | Fixture VFS de solo lectura y persistencia sintética | Implementado 0.0.6; APIs reales pendientes de prueba |
+
+| PE-011 | ChatGPT | Diagnóstico, microbenchmark sintético e informe JSON local | Implementado 0.0.7; navegador pendiente |
+| PE-012 | Usuario + Codex | Cerrar M0: ejecutar las pruebas web y exportar evidencia, sin cambiar upstream | Pendiente; ver DIAGNOSTICS.md |
+
+| PE-013 | ChatGPT | Sonda de cabecera generada upstream: comparar nativo/WASM/oráculo, registrar bloqueos | Hecho 0.0.8; ver UPSTREAM_INTEGRATION.md |
+
+**Prioridad siguiente:** PE-001/002/003 y PE-012. Se permiten fixtures independientes por petición del propietario, sin bloquear PE-001 ni duplicar el runtime. No saltar a PE-004 sin cerrar sus dependencias.
+
+## Continuación CPU y despacho (0.0.9)
+| ID | Responsable | Tarea | Aceptación | Estado |
+|---|---|---|---|---|
+| PE-014 | ChatGPT | Sonda PPU/SPU upstream | Nativo, WASM base, SIMD habilitado y oráculo | Hecho; 3.675 casos |
+| PE-015 | Codex | Baseline de despacho upstream y spike compatible WASM | Prueba de profundidad, destino ausente, registro e invalidación, restauración de contexto | Pendiente PE-001/002/003 |
+| PE-016 | Claude | Revisar sonda CPU y plan FP/DMA/SIMD | Matriz de cobertura, riesgos y nuevas pruebas con rutas | Pendiente, solo revisión |
+
+## Audio (0.0.10)
+| ID | Responsable | Tarea | Estado |
+|---|---|---|---|
+| PE-017 | ChatGPT | Fixture PCM, prueba offline y baseline de audio_pace | Hecho; navegador pendiente |
+| PE-018 | Codex | Integrar transporte y backend AudioWorklet desde cellAudio | Pendiente PE-001/002/003 |
+| PE-019 | Claude | Auditar audio, reloj, remuestreo y concurrencia | Pendiente; solo revisión |
+
+## Controles (0.0.11)
+| ID | Responsable | Tarea | Estado |
+|---|---|---|---|
+| PE-020 | ChatGPT | Fixture de entrada, paquete BE y comprobación de cabecera cellPad | Hecho; navegador pendiente |
+| PE-021 | Codex | Transporte Worker y adaptación cellPad real; validar puertos, eventos y modos | Pendiente PE-001/002/003; ver INPUT_FIXTURE.md |
+| PE-022 | Claude | Revisar semántica, privacidad, foco, latencia y remapeo | Pendiente, solo revisión |
+
+## Protocolo de entrega
+Una rama por tarea: `task/pe-001-baseline`, `review/pe-002-portability` (no publicar). Si Claude y Codex necesitan escribir, usar worktrees separados y acordar archivos antes. No fusionar sin revisión del propietario. Registrar alcance, archivos, comandos, resultados, bloqueos, siguiente tarea. Para ahorrar tokens: pedir diff dirigido, no revisión global después de cada edición; pruebas completas al cerrar el hito.
+
+## Primer prompt Codex
+Lee AGENTS.md y docs/WORK_QUEUE.md. Ejecuta únicamente PE-001. Inspecciona references/ps3recomp-master y localiza la configuración del smoke sintético. Primero confirma herramientas y dependencias sin instalar nada. El target es UNIX-only; en Linux/WSL con autorización, si es posible, reproduce la prueba nativa en una copia de trabajo local separada. Si faltan herramientas, documenta el bloqueo y el comando exacto. No integres todavía inFAMOUS, no cambies el launcher, no push. Actualiza docs/STATUS.md con evidencia reproducible y siguiente paso. No ejecutes binarios precompilados de los ZIP.
+
+## Primer prompt Claude
+Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectura. Compara los archivos indicados de upstream con las necesidades de WASM. Identifica APIs no portables, semántica a preservar, opciones de adaptación y pruebas pequeñas. Devuelve hallazgos por prioridad y ruta; no edites el código. Si el usuario autoriza escritura, guarda en docs/reviews/PE-002.md.
+
+## Cierre de infraestructura 0.1.0 (consolidación de 0.0.12–0.0.20)
+| ID | Responsable | Tarea | Aceptación / estado |
+|---|---|---|---|
+| PE-023 | ChatGPT | Servicios sintéticos | Hecho: dispatch validado, no LV2 |
+| PE-024 | ChatGPT | Planificador experimental | Hecho: presupuesto, yield, sleep, fault; no hilos reales |
+| PE-025 | ChatGPT | Protocolo de sesión y configuración | Hecho: envelope, validación, correlación |
+| PE-026 | ChatGPT | Plan de carga ELF | Hecho: metadatos, presupuesto y regiones; no loader |
+| PE-027 | ChatGPT | Trazas y depuración | Hecho: eventos acotados |
+| PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
+| PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
+| PE-030 | Codex | Loader y memoria real | Pendiente C: OPD/TOC/TLS/imports, límites y equivalencia; resolver alineación upstream |
+| PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
+| PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
+| PE-033 | Codex | VFS y persistencia real | Pendiente E: conectar backend, lectura acotada, OPFS/IDB real |
+| PE-034 | Claude | GPU, recursos, rendimiento | Pendiente E: revisar shaders, memoria, streaming y medir cuellos de botella |
+| PE-035 | Codex | Primer arranque autorizado | Pendiente F: log real, menú, misión como hitos distintos |
+| PE-036 | Claude + propietario | Auditoría final legal, seguridad y distribución | Pendiente F: permisos, avisos, dependencias, pruebas; sin publicar automáticamente |
+
+Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con alcance sintético; sus validaciones externas quedan asignadas, no se marcan como resueltas.

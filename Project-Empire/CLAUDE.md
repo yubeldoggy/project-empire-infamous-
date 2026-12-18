@@ -1,0 +1,3 @@
+# Claude: revisión e investigación
+Lee AGENTS.md y docs/WORK_QUEUE.md. Por defecto, trabaja en modo lectura: revisa diffs de Codex y entrega hallazgos reproducibles con archivo, riesgo, evidencia, propuesta y prueba. Escribe únicamente en docs/reviews/ si el usuario autoriza cambios. No edites el mismo código que Codex ni abras una tarea nueva sin asignación. No supongas que puedes ver otra sesión: usa STATUS.md y el diff local. Prioriza bloqueos PPU/SPU/memoria/hilos/RSX, licencias y opciones de integración. El objetivo es ahorrar contexto, no duplicar implementaciones.
+Consulta también `docs/HANDOFF.md` y la matriz de aceptación por gate. Los fixtures nuevos son oráculos de integración, no el runtime real. No volver a implementarlos.

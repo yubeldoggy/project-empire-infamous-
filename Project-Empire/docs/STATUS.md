@@ -1,0 +1,97 @@
+# Estado de Project Empire · 0.0.11
+
+## Incremento 0.0.11
+- PE-020: snapshot teclado/ratón y Gamepad estándar, zonas muertas, mapeo configurable, cuantización y paquete BE de 132 bytes. UI de captura explícita, limpieza al perder foco y diagnóstico sin estados reales.
+- `python tools/check.py`: 15 Python + 102 Node = 117/117 (16 nuevas); 65.536 máscaras y 2.049 entradas de cuantización. `python tools/input_upstream.py --zip /mnt/data/ps3recomp-master.zip`: 27/27 constantes/offsets upstream; no ejecuta cellPad.c. `node --check web/input-ui.mjs`: correcto. `python tools/audit_sources.py --dir /mnt/data`: 3 MATCH.
+- Decisión: seguir implementación efectiva de `cellPadGetData`, no comentario divergente de cabecera; usar Gamepad estándar y priorizarlo sobre teclado. Solo informe fresco básico. Navegador/mando físico no verificados, transporte Worker y HLE real pendientes. Ver INPUT_FIXTURE.md. No se ejecuta juego ni se modifica upstream; pendientes para Codex/Claude PE-021/022.
+
+## Incremento 0.0.10
+- PE-017: PCM estéreo BE, ring local con overflow/underrun, remuestreo lineal finito, reloj racional y ganancia; fixture offline y tono opcional. 101/101 regresión (15 Python + 86 Node), 16 nuevas; 1.024 operaciones diferenciales de cola.
+- Prueba original `audio_pace` compilada en nativo: 8/8 simulaciones. Sin SDL2 ni smoke completo. 3 ZIP MATCH; WASM sin cambios.
+- Navegador no probado; audio continuo, AudioWorklet, mezcla multicanal, HLE, resampler de streaming y sincronización A/V pendientes para Codex/Claude. Ver AUDIO_FIXTURE.md.
+
+## Incremento 0.0.9
+- Sonda de cabeceras CPU upstream: 675 casos PPU + 3.000 resultados de carriles SPU; 3.675 casos coincidentes nativo/WASM base/WASM con SIMD128 habilitado/oráculo JS. 3 traps de entrada inválida por módulo.
+- Regresión 85/85; sonda anterior 45/45; hashes de los tres ZIP coinciden.
+- No se compila runtime completo; Emscripten, SDL2, despacho, memoria definitiva, fibras, SPU DMA/FP, navegador y archivos del juego pendientes. Ver CPU_UPSTREAM.md y WORK_QUEUE.md.
+- Decisión: mantener sonda CPU fuera del runtime y no agregar un despachador ficticio; Codex y Claude resolverán integración y revisiones.
+
+## Incremento 0.0.8
+- PE-013: sonda de cabecera upstream real, 45 combinaciones coincidentes nativo/WASM/oráculo JS y trap de ruta lenta.
+- Generación upstream ELF/cabecera/NIDs correcta; inspector ELF estricto rechaza congruencia PT_LOAD. Smoke completo bloqueado por SDL2; Emscripten ausente.
+- Ver `UPSTREAM_INTEGRATION.md` para evidencia, comandos, matriz y limitaciones. No se ejecuta el juego.
+
+
+## Incremento 0.0.7
+- PE-011: diagnóstico local, historial de 50 resultados y errores, exportación JSON con métricas permitidas, capacidades, heap JS opcional y cuota/uso estimados. Microbenchmark de 8192 pares escritura/lectura WASM con comparación por operación y checksum. No mide rendimiento PS3/FPS. No se modifica el WASM ni referencias.
+- `python tools/check.py`: 15 Python + 70 Node = 85/85 (13 nuevas); auditoría de los 3 ZIP: MATCH; hash WASM idéntico al de 0.0.6.
+- Chromium: `net::ERR_BLOCKED_BY_ADMINISTRATOR` en loopback. No se validó DOM, Worker, GPU, persistencia ni descarga JSON en navegador. Las pruebas nuevas comprueban lógica y WASM en Node.
+- Siguiente: cerrar M0 con navegador real, luego PE-001/002/003 en paralelo. No ampliar fixtures hasta obtener evidencia de integración upstream. Sin juego original, sin push.
+
+## Incremento 0.0.6
+- PE-010: VFS de solo lectura, lectura acotada a 1 MiB, hash SHA-256 parcial, selección de archivos/carpeta; ranuras sintéticas OPFS/IndexedDB, sin modificación de archivos montados. Ver STORAGE_FIXTURE.md.
+- `python tools/check.py`: 15 Python + 57 Node = 72/72 (15 nuevas). Pruebas de adaptadores con mocks, no APIs reales. `python tools/audit_sources.py --dir /mnt/data`: MATCH de tres ZIP. WASM original intacto.
+- Chromium: navegación a http://127.0.0.1:8765 bloqueada por `net::ERR_BLOCKED_BY_ADMINISTRATOR`; persistencia real, selección de carpeta, Worker y WebGPU pendientes. No se ha probado el juego ni se ha integrado PS3Recomp.
+- Próximo trabajo independiente: diagnóstico y exportación de evidencia; prioridad de integración sigue siendo PE-001/002/003. Evitar ampliar fixtures sin contraste upstream.
+
+## Incremento 0.0.5
+- PE-009: fixture WebGPU original con buffers de vértices/índices, WGSL, textura 2×2, profundidad, render offscreen 80×64 y lectura de siete píxeles. La UI muestra bytes reales solo si se obtiene readback. ABI WASM intacto.
+- `python tools/check.py`: 15 Python + 42 Node = 57/57 (11 nuevas). Node no ejecuta el pipeline ni compila WGSL. `python tools/build_wasm.py`: 3655 bytes; `python tools/audit_sources.py --dir /mnt/data`: MATCH en los tres ZIP.
+- Chromium 144: intento de navegación loopback bloqueado por `net::ERR_BLOCKED_BY_ADMINISTRATOR`. GPU real, shader, Worker y comparación de píxeles pendientes. No se ha portado RSX ni iniciado el juego. No se modificó upstream.
+- Próximo trabajo independiente: interfaz de lectura local de archivos y almacenamiento de pruebas sintéticas, sin descifrado ni uso de recursos protegidos. PE-001/002/003 y PE-006 conservan alcance y dependencias.
+
+## Incremento 0.0.4
+- PE-008: fixture semántico original C/WASM, 32 GPR, CIA/LR/CTR/CR/XER y 13 operaciones seleccionadas. Sin decoder ni loader. API base y memoria intactas.
+- Contrastado diseño de estado y propósito del smoke con `runtime/ppu/ppu_context.h`, `tools/ppu_lifter.py` y `runtime/ppu/tests/smoke/smoke_recomp.c` del ZIP original. No se compiló upstream ni se ejecutó un caso comparativo contra él.
+- `python tools/build_wasm.py`: 3655 bytes. `python tools/check.py`: 15 Python + 31 Node = 46/46 (14 nuevas). Incluye 512 operaciones diferenciales add/xor, caso r6=82 CIA=LR=0x118, límites y fallos sin mutación. `python tools/audit_sources.py --dir /mnt/data`: MATCH en los 3 ZIP.
+- Lanzador actualizado; no probado en navegador real. No se ha ejecutado código del juego, ni se implementó un intérprete PPU real. Licencias y tareas PE-001/002 siguen pendientes.
+- Siguiente: contrastar fixture contra PE-004 cuando esté disponible. Para infraestructura independiente, prueba gráfica de triángulo con lectura de píxeles (sin afirmar compatibilidad RSX), evitando solaparse con PE-006.
+
+## Incremento 0.0.3
+- Núcleo original: 64 KiB de memoria sintética, operaciones BE de 1/2/4/8 bytes, validación de límites y alineación opcional. Se conserva ABI base v1 y se añade extensión de memoria v1. Interfaz `web/memory.mjs` con BigInt y validación previa a conversiones WASM.
+- Clang 17: `python tools/build_wasm.py` → WASM de 1779 bytes. Node 22: 17 pruebas aprobadas (12 nuevas); Python: 15 pruebas aprobadas. Total 32/32 mediante `python tools/check.py`. Auditoría SHA-256 de los 3 ZIP: MATCH.
+- Prueba diferencial: 1024 escrituras y lecturas de distintos anchos, además de comparación de los 65536 bytes finales con DataView.
+- No se ejecutó el navegador en esta versión; la interfaz ahora informa tamaño y prueba de 64 bits. PE-001/002 continúan sin cambios. No se ha portado el mapa real, PPU, SPU ni integrado PS3Recomp. No hay garantía de rendimiento.
+- Decisión: mantener el prototipo pequeño y separado, sin construir un emulador alternativo. Antes de ampliar a operaciones de CPU, comparar la API con upstream y elegir un fixture compatible con PE-004.
+
+## Incremento 0.0.2
+- Inspector ELF propio de solo lectura (`tools/inspect_elf.py`) y 11 pruebas sintéticas adicionales. No se inspeccionó un ELF real del juego.
+- `tools/check.py` ejecuta las dos suites sin instalar dependencias. `docs/TEST_PLAN.md` define evidencia de aceptación.
+- PE-001/002 siguen asignadas a Codex/Claude; no se modificó upstream ni el runtime. Las validaciones de navegador y licencias siguen pendientes.
+- Resultado: 15 pruebas Python y 5 Node aprobadas. Los tres ZIP vuelven a coincidir con el registro de hashes.
+
+## Historial 0.0.1
+Fecha de preparación: 2026-12-10. M0 parcial: infraestructura sintética compilada, pendiente verificación en navegador real.
+
+## Evidencia de esta entrega
+- Clang 17 + wasm-ld: `python tools/build_wasm.py` compiló el C original a 948 bytes de WASM. No es el runtime PS3.
+- Node 22.16.0: `node --test tests/*.test.mjs` → 5/5 pruebas correctas (ABI, endianess, límites, reset, imports).
+- Python: `python -m unittest discover -s tests -p 'test_*.py'` → 4/4 pruebas correctas (cabeceras, MIME, rutas privadas, directorios).
+- `python tools/audit_sources.py --dir /mnt/data` → los tres ZIP coinciden con los hashes registrados y conteos de archivos.
+- Chromium/Playwright: se intentó navegar al servidor local; el entorno devolvió `net::ERR_BLOCKED_BY_ADMINISTRATOR`. No se completó prueba del Worker, interfaz ni WebGPU en navegador. No se acredita compatibilidad de GPU.
+
+## Validación local que falta
+1. `python tools/serve.py` y abrir http://127.0.0.1:8080 en Chrome/Edge.
+2. Pulsar «Ejecutar prueba WASM»: esperado `PASS · ABI 1 · Worker + WASM`, bytes `89abcdef`, límites `OK`, memoria sintética 65536 bytes y 64 bits `OK`.
+3. Confirmar aislamiento cross-origin y SharedArrayBuffer en diagnóstico. Pulsar WebGPU: registrar resultado real de siete muestras (ver WEBGPU_FIXTURE.md).
+4. Repetir prueba WASM y revisar consola del navegador. Registrar navegador, versión, GPU y salida. Si no hay WebGPU, guardar el fallo sin bloquear la prueba WASM.
+
+## Siguiente trabajo
+PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente elegir región, auditar licencias y construir smoke upstream. No se ha compilado PS3Recomp ni arrancado inFAMOUS. No se ha creado repositorio remoto ni publicado nada. La licencia del código propio está pendiente del propietario.
+
+### Validación 0.0.8
+- `python tools/check.py`: 15 pruebas Python + 70 Node, 85/85 aprobadas.
+- `python tools/upstream_probe.py --source <copia upstream>`: 45 comparaciones, más trap WASM esperado. Clang 17.0.0, Node 22.16.0, Linux x86-64.
+- `python tools/audit_sources.py --dir <carpeta ZIP>`: 3/3 coinciden en SHA256 y recuento de archivos.
+- CMake 3.31.6: configuración bloqueada por SDL2. Sin validación de Emscripten ni navegador real.
+
+## Entrega consolidada 0.1.0 — cierre de infraestructura
+- PE-023..029: servicios privados (no LV2), scheduler cooperativo, protocolo versionado, configuración, trazas acotadas, plan ELF solo metadatos, integración sintética VFS/WASM/entrada/PCM y empaquetado privado. Se consolidan las versiones propuestas 0.0.12–0.0.20; no se implementan runtimes paralelos. Ver SESSION_FIXTURE y HANDOFF.
+- `python tools/build_wasm.py` y `python tools/check.py`: 21 Python + 113 Node = 134/134 aprobadas, 17 pruebas nuevas. Prueba integrada 6/6, 3 pasos; presupuesto insuficiente falla explícitamente. `node --check` para todos los módulos web: correcto. Se actualizó la expectativa de versión de una prueba de diagnóstico de 0.0.11 a 0.1.0; no se relajó el criterio funcional.
+- `python tools/audit_sources.py --dir /mnt/data`: 3 MATCH. No se modificaron los ZIP. `python tools/preflight.py`: Linux, Node/Clang/wasm-ld/CMake/Ninja presentes; emcc ausente. No se reejecutaron las sondas upstream anteriores en esta entrega.
+- Navegador real no validado en esta entrega; siguen pendientes GPU, Worker, OPFS/IDB, audio y mando. El bloqueo de SDL2 y la discrepancia de alineación se mantienen registrados; no se ha compilado el runtime completo ni ejecutado código del juego. PE-001/002/003/012 son las primeras tareas de entrega, el resto según HANDOFF. Sin publicación ni licencia propia seleccionada.
+
+## PE-001 · Preparación del runtime nativo y SDL2
+- Fuentes en build/pe001/ps3recomp-master.zip desde https://codeload.github.com/sp00nznet/ps3recomp/zip/refs/heads/master . SHA-256 idéntico a docs/source-lock.json. CMakeLists.txt confirma 0.20.0, biblioteca ps3recomp_runtime y SDL2 para cellPad y cellAudio fuera de Windows.
+- Windows: wsl.exe --list --verbose informa que WSL no está instalado. CMake no está en PATH. python tools/build_pe001.py valida el hash y sale con código 1 por falta de Linux. Sin compilación ni detección efectiva de SDL2.
+- En Ubuntu 24.04 con autorización, ejecutar sudo apt-get update y sudo apt-get install build-essential cmake pkg-config libsdl2-dev python3 . Desde Project-Empire ejecutar python3 tools/build_pe001.py . Verificar versión SDL2, detección por CMake y salida 0. ATRAC LGPL desactivado. La ejecución de ps3recomp_boot_smoke queda para la tercera tarea.

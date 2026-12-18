@@ -1,0 +1,17 @@
+[
+  {
+    "file": "inFAMOUS-US-main.zip",
+    "sha256": "ac072e9cd56e9115d8969db531081b291af2bbe5324a00522eb50bc390121006",
+    "files": 1008
+  },
+  {
+    "file": "inFAMOUSreborn-main.zip",
+    "sha256": "45b5748a46512df6da6a9d47101fd1694b958f602f971acb08f553e5040ecb19",
+    "files": 932
+  },
+  {
+    "file": "ps3recomp-master.zip",
+    "sha256": "7ad10dbc9066b2c12f68eae9da9a51198d8c12c1bb5a668af407a1b21c2b43ee",
+    "files": 1181
+  }
+]
