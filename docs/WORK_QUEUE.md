@@ -19,7 +19,7 @@
 | PE-010 | ChatGPT / revisión Codex | Fixture VFS de solo lectura y persistencia sintética | Implementado 0.0.6; APIs reales pendientes de prueba |
 
 | PE-011 | ChatGPT | Diagnóstico, microbenchmark sintético e informe JSON local | Implementado 0.0.7; navegador pendiente |
-| PE-012 | Usuario + Codex | Cerrar M0: ejecutar las pruebas web y exportar evidencia, sin cambiar upstream | Pendiente; ver DIAGNOSTICS.md |
+| PE-012 | Usuario + Codex | Cerrar M0: ejecutar las pruebas web y exportar evidencia, sin cambiar upstream | [8/8 en Chrome y Edge](reviews/PE-012.md), pruebas sintéticas |
 
 | PE-013 | ChatGPT | Sonda de cabecera generada upstream: comparar nativo/WASM/oráculo, registrar bloqueos | Hecho 0.0.8; ver UPSTREAM_INTEGRATION.md |
 
@@ -65,7 +65,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-027 | ChatGPT | Trazas y depuración | Hecho: eventos acotados |
 | PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
 | PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
-| PE-030 | Codex | Loader y memoria real | Pendiente C: OPD/TOC/TLS/imports, límites y equivalencia; resolver alineación upstream |
+| PE-030 | Codex | Loader y memoria real | [Diseño y casos de prueba](reviews/PE-030.md). Pendientes implementación, OPD/TOC/TLS/imports y equivalencia nativa |
 | PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
 | PE-033 | Codex | VFS y persistencia real | Pendiente E: conectar backend, lectura acotada, OPFS/IDB real |

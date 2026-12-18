@@ -3,6 +3,24 @@ import tempfile
 import unittest
 from pathlib import Path
 from tools.inspect_elf import inspect, HEADER, PROGRAM
+from tools.plan_load import plan
+
+
+def synthetic_layout(text_off, data_off, alignment):
+    """Independent smoke layout with marker bytes instead of executable code."""
+    image = bytearray(data_off + 0x1010)
+    HEADER.pack_into(image, 0, b'\x7fELF\x02\x02\x01', 2, 21, 1, 0x20000,
+                     HEADER.size, 0, 0, HEADER.size, PROGRAM.size, 3, 0, 0, 0)
+    segments = [
+        (1, 5, text_off, 0x10000, 0, 0x1000, 0x1000, alignment),
+        (1, 6, data_off, 0x20000, 0, 0x1010, 0x3000, alignment),
+        (7, 4, data_off + 0x1000, 0x21000, 0, 16, 64, 16),
+    ]
+    for i, segment in enumerate(segments):
+        PROGRAM.pack_into(image, HEADER.size + i * PROGRAM.size, *segment)
+    image[text_off:text_off + 0x1000] = b'T' * 0x1000
+    image[data_off:] = b'D' * 0x1000 + b'L' * 16
+    return image
 
 
 def fixture(*, ident=None, entry=0x1000, machine=21, phoff=64, count=2, off=0x100, va=0x1000, filesz=16, memsz=32, align=0x100):
@@ -55,6 +73,35 @@ class TestInspectElf(unittest.TestCase):
 
     def test_entry_unmapped(self):
         with self.assertRaises(ValueError): self.run_fixture(fixture(entry=0x9999))
+
+    def test_smoke_alignment_rejects_each_load(self):
+        for index in (0, 1):
+            with self.subTest(index=index):
+                image = synthetic_layout(0x1000, 0x2000, 0x10000)
+                if index == 1:
+                    # Correct only the first header to reach the second check.
+                    struct.pack_into('>Q', image, HEADER.size + PROGRAM.size - 8, 0x1000)
+                with self.assertRaisesRegex(ValueError, f'Segment {index}: invalid alignment'):
+                    self.run_fixture(image)
+
+    def test_smoke_aligned_layouts(self):
+        for alignment in (0x10000, 0x1000):
+            with self.subTest(alignment=alignment):
+                image = synthetic_layout(alignment, 2 * alignment, alignment)
+                metadata = self.run_fixture(image)
+                result = plan(metadata)
+                self.assertEqual(result['entry'], 0x20000)
+                self.assertEqual(result['mapped_bytes_estimate'], 0x4000)
+                self.assertEqual(result['tls_segments'], 1)
+                self.assertEqual([(r['start'], r['read'], r['write'], r['execute'])
+                                  for r in result['regions']],
+                                 [(0x10000, True, False, True), (0x20000, True, True, False)])
+                self.assertEqual([s['zero_fill_bytes'] for s in metadata['segments']], [0, 0x1ff0, 48])
+                self.assertEqual([s['guest_address'] for s in metadata['segments']],
+                                 [0x10000, 0x20000, 0x21000])
+                payloads = [image[s['file_offset']:s['file_offset'] + s['file_bytes']]
+                            for s in metadata['segments']]
+                self.assertEqual(payloads, [b'T' * 4096, b'D' * 4096 + b'L' * 16, b'L' * 16])
 
     def test_missing_load(self):
         data = bytearray(fixture()); struct.pack_into('>I', data, 64, 0)

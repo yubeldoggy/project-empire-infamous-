@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "project": "Project Empire",
+  "version": "0.1.0",
+  "scope": "synthetic-only",
+  "capabilities": {
+    "wasm": true,
+    "workers": true,
+    "webgpu": true,
+    "secure": true,
+    "isolated": true,
+    "sharedMemory": true,
+    "opfs": true,
+    "indexedDB": true,
+    "webAudio": true,
+    "offlineAudio": true,
+    "gamepad": true,
+    "storageEstimate": true
+  },
+  "memory": {
+    "jsHeapUsedBytes": 3020781,
+    "jsHeapLimitBytes": 4395630592
+  },
+  "pending": [],
+  "history": [
+    {
+      "id": 1,
+      "probe": "wasm",
+      "state": "pass",
+      "durationMs": 80.81,
+      "metrics": {
+        "abi": 1,
+        "guestBytes": 65536,
+        "linearBytes": 196608,
+        "ppuOK": true
+      }
+    },
+    {
+      "id": 2,
+      "probe": "benchmark",
+      "state": "pass",
+      "durationMs": 76.585,
+      "metrics": {
+        "iterations": 8192,
+        "elapsedMs": 8.389999985694885,
+        "checksum": 3932483584,
+        "linearBytes": 196608,
+        "guestBytes": 65536
+      }
+    },
+    {
+      "id": 3,
+      "probe": "gpu",
+      "state": "pass",
+      "durationMs": 547.395,
+      "metrics": {
+        "samplesOK": 7,
+        "samplesTotal": 7,
+        "width": 80,
+        "height": 64
+      }
+    },
+    {
+      "id": 4,
+      "probe": "audio",
+      "state": "pass",
+      "durationMs": 13.93,
+      "metrics": {
+        "frames": 2048,
+        "samplesOK": 4096,
+        "samplesTotal": 4096,
+        "maxError": 0,
+        "sampleRate": 48000,
+        "underrun": 0
+      }
+    },
+    {
+      "id": 5,
+      "probe": "input",
+      "state": "pass",
+      "durationMs": 1.34,
+      "metrics": {
+        "checksOK": 10,
+        "checksTotal": 10,
+        "packetBytes": 132
+      }
+    },
+    {
+      "id": 6,
+      "probe": "storage",
+      "state": "pass",
+      "durationMs": 20.115,
+      "metrics": {
+        "readOK": true,
+        "saveOK": true,
+        "deleteOK": true,
+        "opfs": true
+      }
+    },
+    {
+      "id": 7,
+      "probe": "storage",
+      "state": "pass",
+      "durationMs": 19.82,
+      "metrics": {
+        "readOK": true,
+        "saveOK": true,
+        "deleteOK": true,
+        "opfs": false
+      }
+    },
+    {
+      "id": 8,
+      "probe": "integration",
+      "state": "pass",
+      "durationMs": 68.07,
+      "metrics": {
+        "checksOK": 6,
+        "checksTotal": 6,
+        "steps": 3,
+        "tick": 3,
+        "faults": 0
+      }
+    }
+  ],
+  "errors": [],
+  "storage": {
+    "usageBytes": 73908,
+    "quotaBytes": 10737492148
+  }
+}

@@ -101,3 +101,15 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - [Seguridad](reviews/SEGURIDAD.md) · SHA-256 verificado con Get-FileHash. Comparación mediante zipfile de 1.181 archivos sin diferencias. Revisión dirigida de red, identidad, archivos, procesos y dependencias mediante búsquedas con rg y lectura de fuentes.
 - [PE-002](reviews/PE-002.md) · Matriz de portabilidad y diagnóstico aritmético de los dos PT_LOAD. Pendiente validar las propuestas en ejecución.
 - Solo documentación. Sin instalar herramientas, ejecutar código de PS3Recomp, modificar referencias ni reiniciar Windows. PE-001 sigue pendiente.
+
+## PE-003 y prueba de alineación ELF
+
+- [Inventario de licencias](reviews/PE-003.md) revisado para PS3Recomp 0.20.0. Edición y permisos de los ports pendientes. Sin cambio de licencia.
+- [Parche experimental](reviews/elf-smoke-alignment.patch) para el generador sintético. Conserva la alineación de 64 KiB y mueve los datos del archivo a 0x10000 y 0x20000. La plantilla TLS sigue a los datos con su desplazamiento relativo original. El archivo crece 122.880 bytes y la memoria estimada de los dos segmentos continúa en 16 KiB.
+- La [regla de congruencia ELF](https://gabi.xinuos.com/elf/07-pheader.html) se comprobó en tests/test_inspect_elf.py con marcadores sintéticos. Se rechazó cada segmento incongruente por separado. También pasó el control alternativo de 4 KiB. Se verificaron destinos, permisos, contenido, relleno, entrada y TLS a nivel de metadatos y bytes.
+- `git apply --check --directory=build/pe001/ps3recomp-master docs/reviews/elf-smoke-alignment.patch` pasó sin aplicar cambios. La extracción en tools/build_pe001.py reemplaza los archivos de origen. Para una prueba futura usar otra copia después de extraer y comparar contra el original sin parchear.
+- `python -m unittest discover -s tests -p test_inspect_elf.py` pasó 13 pruebas. `python tools/check.py` pasó 23 de Python y 113 de Node. No se ejecutaron el generador externo ni la prueba de arranque.
+
+## PE-012 y PE-030
+- [Navegadores](reviews/PE-012.md) · Se ejecutó python -m build.pe012 con un lanzador local temporal y Playwright Core ya disponible. Ambos JSON exportados verifican ocho resultados correctos por navegador, OPFS e IndexedDB independientes y cero errores o pendientes. La regresión python tools/check.py pasó 23 pruebas Python y 113 de Node.
+- [Memoria virtual](reviews/PE-030.md) · Diseño y ocho casos de aceptación pendientes de implementación. Queda por contrastar la intersección de memoria principal con RSX en nativo. No se modificó la ABI.

@@ -1,0 +1,12 @@
+diff --git a/tools/make_smoke_elf.py b/tools/make_smoke_elf.py
+--- a/tools/make_smoke_elf.py
++++ b/tools/make_smoke_elf.py
+@@ -140,5 +140,5 @@
+     ehdr_size, phdr_size, phnum = 64, 56, 3
+-    text_off = 0x1000
+-    data_off = 0x2000
+-
++    text_off = 0x10000
++    data_off = 0x20000
++
+     text = bytearray(TEXT_SIZE)
