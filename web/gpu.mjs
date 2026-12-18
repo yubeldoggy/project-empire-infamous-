@@ -1,19 +1,19 @@
 import {compileShader} from './shader-ir.mjs';
+import {TextureCache} from './texture-cache.mjs';
 import { fifoTexture, textureBank } from './texture-memory.mjs';
 import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpackRGBA, validatePixels } from './gpu-scene.mjs';
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
-export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null, program=null){
+export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null, program=null, cache=null){
   const code = program === null ? SHADER : compileShader(program);
   const state = commands instanceof Uint8Array ?
     (await import('./rsx-plan.mjs')).fifoPlan(commands, VERTICES.length / 5, INDICES.length) : null;
   const draws = state ? state.draws : commands === null ? null :
     (await import('./rsx-plan.mjs')).indexedPlan(commands, INDICES.length);
-  const texels = state ? fifoTexture(bank ?? textureBank(), state.texture) : TEXTURE_RGBA;
+  if (cache && (!state || !bank)) throw Error('cache requires FIFO and memory');
+  const texels = cache ? null : state ? fifoTexture(bank ?? textureBank(), state.texture) : TEXTURE_RGBA;
   if(!gpu)throw new Error('WebGPU no disponible');
-  const adapter=await gpu.requestAdapter();
-  if(!adapter)throw new Error('No hay adaptador WebGPU');
-  const device=await adapter.requestDevice();
+  const device=cache?.device ?? await requestDevice(gpu);
   const resources=[];
   let scope=false;
   const own=r=>{resources.push(r);return r;};
@@ -27,8 +27,9 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, 
     device.pushErrorScope('validation');scope=true;
     const vertex=upload(VERTICES,GPUBufferUsage.VERTEX);
     const index=upload(INDICES,GPUBufferUsage.INDEX);
-    const texture=own(device.createTexture({size:[2,2,1],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}));
-    device.queue.writeTexture({texture},texels,{bytesPerRow:8,rowsPerImage:2},[2,2,1]);
+    const texture=cache ? cache.get(bank.memory,bank.base+state.texture,2,2) :
+      own(device.createTexture({size:[2,2,1],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}));
+    if (!cache) device.queue.writeTexture({texture},texels,{bytesPerRow:8,rowsPerImage:2},[2,2,1]);
     const sampler=device.createSampler({magFilter:'nearest',minFilter:'nearest'});
     const color=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}));
     const depth=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT}));
@@ -56,7 +57,7 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, 
     encoder.copyTextureToBuffer({texture:color},{buffer:readback,bytesPerRow:pitch,rowsPerImage:HEIGHT},[WIDTH,HEIGHT,1]);
     device.queue.submit([encoder.finish()]);
     const validation=await device.popErrorScope();scope=false;
-    if(validation)throw new Error(validation.message);
+    if(validation){cache?.close();throw new Error(validation.message);}
     await readback.mapAsync(GPUMapMode.READ);
     const pixels=unpackRGBA(new Uint8Array(readback.getMappedRange()),WIDTH,HEIGHT,pitch);
     readback.unmap();
@@ -64,6 +65,37 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, 
   }finally{
     if(scope)await device.popErrorScope().catch(()=>{});
     for(const resource of resources.reverse())resource.destroy();
+    if (!cache) device.destroy();
+  }
+}
+
+async function requestDevice(gpu) {
+  const adapter = await gpu?.requestAdapter();
+  if (!adapter) throw Error('No hay adaptador WebGPU');
+  return adapter.requestDevice();
+}
+
+// Draws share a device only for the lifetime of this comparison.
+export async function cachedSequence(bank, commands, gpu=globalThis.navigator?.gpu) {
+  const device = await requestDevice(gpu);
+  const cache = new TextureCache(device,bank.memory,32);
+  const draw = () => renderProbe(gpu,commands,bank,null,cache);
+  const equal = (a,b) => a.pixels.every((v,i)=>v===b.pixels[i]);
+  try {
+    const fifo = await draw();
+    if (!equal(fifo,await draw())) throw Error('La textura reutilizada cambió');
+    // Write to the adjacent tile, on the same page as the end of tile zero.
+    bank.memory.write32(bank.base+16,0xff123456);
+    if (!equal(fifo,await draw()) || cache.stats.hits !== 2)
+      throw Error('Una escritura vecina invalidó la textura');
+    bank.memory.write32(bank.base+16,0xffff0000);
+    bank.memory.write32(bank.base+12,0xff00ffff);
+    const changed = await draw();
+    if (equal(fifo,changed) || !equal(changed,await draw()) || cache.stats.uploads !== 2)
+      throw Error('No se actualizó correctamente la textura');
+    return {fifo,changed,stats:cache.stats};
+  } finally {
+    cache.close();
     device.destroy();
   }
 }

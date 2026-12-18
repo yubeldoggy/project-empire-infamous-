@@ -1,0 +1,7 @@
+{
+  "browser": "chrome",
+  "version": "159.0.8154.110",
+  "headless": true,
+  "comparison": "PASS · 5120 píxeles idénticos · FIFO y 4 controles correctos · 583 píxeles cambiaron de amarillo a cian",
+  "cache": "Caché de texturas · 5 dibujos · 3 reutilizaciones · 2 transferencias · 32 de 80 bytes enviados"
+}

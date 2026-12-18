@@ -14,6 +14,7 @@
 <p>Compara la escena de referencia con dibujos indexados y una cola FIFO sintética. Una variante cambia el fondo, la textura y la profundidad.</p>
 <button id="compare">Comparar en WebGPU</button>
 <output id="comparison" aria-live="polite"></output>
+<output id="cache-result" aria-live="polite"></output>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem">
   <div>Textura original<canvas id="original" width="80" height="64"></canvas></div>
   <div>Tras cambiar un texel<canvas id="changed" width="80" height="64"></canvas></div>
@@ -30,7 +31,7 @@
 </main>
 <script type="module">
 import { textureBank } from './texture-memory.mjs';
-import { renderProbe, presentProbe } from './gpu.mjs';
+import { renderProbe, presentProbe, cachedSequence } from './gpu.mjs';
 import { sceneCommands, sceneFIFO } from './rsx-plan.mjs';
 import { passthrough, lit, verifyLighting } from './shader-ir.mjs';
 const shaderRun = document.querySelector('#shader-run');
@@ -56,13 +57,17 @@ const comparison = document.querySelector('#comparison');
 compare.onclick = async () => {
   compare.disabled = true;
   comparison.textContent = 'Comparando…';
+  const cacheResult = document.querySelector('#cache-result');
+  cacheResult.textContent = '';
   try {
     const reference = await renderProbe();
     const translated = await renderProbe(navigator.gpu, sceneCommands());
     const bank = textureBank();
-    const fifo = await renderProbe(navigator.gpu, sceneFIFO(), bank);
-    bank.memory.write32(bank.base + 12, 0xff00ffff);
-    const changed = await renderProbe(navigator.gpu, sceneFIFO(), bank);
+    const {fifo,changed,stats} = await cachedSequence(bank,sceneFIFO());
+    const total = stats.hits + stats.uploads;
+    cacheResult.textContent = 'Caché de texturas · ' + total + ' dibujos · ' + stats.hits +
+      ' reutilizaciones · ' + stats.uploads + ' transferencias · ' + stats.uploadedBytes +
+      ' de ' + (total * 16) + ' bytes enviados';
     presentProbe(document.querySelector('#original'), fifo);
     presentProbe(document.querySelector('#changed'), changed);
     // Only yellow pixels may change, and all of them must become cyan.

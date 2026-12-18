@@ -96,3 +96,9 @@ El cargador ordena los segmentos, rechaza intersecciones incluso sobre BSS y cob
 La cabecera privada 0x60000001 describe hasta 256 importaciones de 20 bytes. Cada registro contiene 16 bytes para un nombre ASCII terminado y rellenado con ceros, más un NID big-endian sin signo de 32 bits. El enlazador usa la pareja biblioteca y NID, exige una función previamente registrada y rechaza el enlace completo si faltan destinos. Las llamadas utilizan el índice del registro y el despachador habitual. Invalidar la función obliga a volver a exportar y enlazar.
 
 La muestra usa demoMath y el identificador ficticio 0xf0000001. La función suma uno al valor 41 y el resultado 42 se guarda en BSS. También se verifican el retorno al marco anterior y el rechazo de un enlace invalidado. Este formato privado no interpreta tablas PRX comerciales, no implementa bibliotecas de PS3 y no ejecuta instrucciones invitadas.
+
+## PE-030 · Seguimiento de escrituras por intervalo
+
+La llamada memory.watch(dirección, longitud) valida la lectura y registra el intervalo en cada página que atraviesa. La propiedad dirty empieza en false. Se activa después de una escritura que intersecta el intervalo, incluso si repite el mismo valor. Una escritura rechazada deja intactos los observadores. Sellar, cambiar permisos o liberar una página invalida todos sus intervalos observados.
+
+Cada observador se retira de todas sus páginas en la primera invalidación. Si se descarta antes, el consumidor debe llamar a release(). No hay un historial acumulativo ni un indicador global que un consumidor pueda borrar para los demás. Tras releer se crea un observador nuevo. El modelo sigue siendo de un solo hilo y requiere que las escrituras pasen por VirtualMemory.

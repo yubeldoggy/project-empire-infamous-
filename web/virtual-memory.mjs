@@ -21,6 +21,7 @@ export class VirtualMemory {
   #pages = new Map();
   #resident = 0;
   #budget;
+  #watches = new Map();
 
   constructor(budget = 64 * 1024 * 1024) {
     checkRange(0, budget);
@@ -66,6 +67,7 @@ export class VirtualMemory {
       return {start, end, mode};
     });
     page.token = Symbol();
+    this.#invalidate(address, PAGE);
   }
 
   #page(address, permission, length = 1) {
@@ -96,6 +98,7 @@ export class VirtualMemory {
     if (page.mode !== mode) {
       page.mode = mode;
       page.token = Symbol();
+      this.#invalidate(address, PAGE);
     }
   }
 
@@ -104,6 +107,40 @@ export class VirtualMemory {
     if (address % PAGE) throw new RangeError('unaligned page');
     if (this.#page(address).bytes) this.#resident -= PAGE;
     this.#pages.delete(address / PAGE);
+    this.#invalidate(address, PAGE);
+  }
+
+  // One-shot range watches indexed by guest page. No history of writes is kept.
+  watch(address, size) {
+    this.#chunks(address, size, 'r');
+    const first = Math.floor(address / PAGE);
+    const end = address + size;
+    let dirty = false;
+    const item = { address, end, release: () => {
+      if (dirty) return;
+      dirty = true;
+      for (let n = first; n * PAGE < end; n++) {
+        const set = this.#watches.get(n);
+        set.delete(item);
+        if (!set.size) this.#watches.delete(n);
+      }
+    }};
+    for (let n = first; n * PAGE < end; n++) {
+      if (!this.#watches.has(n)) this.#watches.set(n, new Set());
+      this.#watches.get(n).add(item);
+    }
+    return {get dirty() { return dirty; }, release:item.release};
+  }
+
+  #invalidate(address, size) {
+    if (!this.#watches.size) return;
+    const end = address + size;
+    for (let n = Math.floor(address / PAGE); n * PAGE < end; n++) {
+      const set = this.#watches.get(n);
+      if (!set) continue;
+      for (const item of set)
+        if (address < item.end && item.address < end) item.release();
+    }
   }
 
   executionToken(address) {
@@ -146,6 +183,7 @@ export class VirtualMemory {
     for (const { page, offset, pos, length } of chunks) {
       page.bytes.set(data.subarray(pos, pos + length), offset);
     }
+    this.#invalidate(address, data.length);
   }
 
   read32(address) {

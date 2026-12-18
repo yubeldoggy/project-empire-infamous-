@@ -156,3 +156,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - [Plan de Emscripten](UPSTREAM_INTEGRATION.md) generado sin compilar. Faltan emcc, emcmake, CMake, Clang y wasm-ld en PATH. El WASM existente pasó tools/verify-wasm.mjs con suma 3932483584. No se reemplazó el binario.
 - [Shaders sintéticos](reviews/PE-006.md) validados en Chrome y Edge, junto con la carga del WASM existente y seis comprobaciones de integración en Worker.
 - python tools/check.py pasó 25 pruebas Python y 185 de Node. Sin instalación, reinicio ni acceso a archivos del juego.
+
+## PE-030 y PE-006 · Seguimiento y reutilización de texturas
+
+- [Seguimiento por intervalos](PAGED_MEMORY.md) y [caché WebGPU](reviews/PE-006.md) verificados con texturas sintéticas. Se mantuvieron los 5.120 píxeles de referencia y cambiaron los 583 previstos al modificar el texel.
+- node --test tests/texture-cache.test.mjs pasó nueve pruebas. python tools/check.py pasó 25 de Python y 194 de Node. Chrome y Edge redujeron las cargas de textura de cinco a dos en la secuencia de prueba.
