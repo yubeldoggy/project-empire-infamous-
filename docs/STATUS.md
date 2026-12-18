@@ -139,3 +139,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - [Lector por rangos](STORAGE_FIXTURE.md) probado en Node con bloques zlib, sin compresión, truncados y dañados. Chrome y Edge identificaron el índice sintético de dos entradas y tres bloques.
 - [Comparación gráfica](reviews/PE-006.md) validada en ambos navegadores con perfiles temporales. Se corrigió el desplazamiento de una muestra de prueba que sobrescribía el inicio de primitivas.
 - node --test tests/archive-fifo.test.mjs pasó ocho pruebas. python tools/check.py pasó 23 de Python y 168 de Node. Sin lectura de archivos originales del juego en esta etapa.
+
+## PE-033 y PE-006 · Índices de disco y texturas virtuales
+
+- [Auditoría PSARC](STORAGE_FIXTURE.md) estructural de 11/11 paquetes en modo de lectura. Sin extraer recursos ni registrar rutas personales.
+- [Texturas virtuales](reviews/PE-006.md) verificadas en Chrome y Edge con datos sintéticos. node --test tests/texture-memory.test.mjs pasó cuatro pruebas. python tools/check.py pasó 23 pruebas Python y 172 Node.

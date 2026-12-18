@@ -36,3 +36,9 @@ En Archivos locales, elegir un solo archivo .psarc o .psarc_s con el selector Ar
 El módulo web/psarc.mjs expone openArchive(vfs, path). El resultado permite stat(id) y read(id, inicio, longitud) por número de entrada. La lectura usa sumas acumuladas para localizar el bloque sin recorrer el contenido anterior. Los bloques sin comprimir se leen por rango y los zlib se descomprimen de uno en uno. La integridad de datos comprimidos solo se comprueba al leer los bloques solicitados.
 
 Subconjunto experimental basado en la [descripción de PSARC](https://www.psdevwiki.com/ps3/PlayStation_archive_%28PSARC%29). Versiones 1.3 y 1.4, cabecera de 32 bytes, entradas de 30, campos de 40 bits, bloques de 64 KiB y tabla de tamaños de 16 bits. Límite de 100.000 entradas, 8 MiB de índice con cabecera y 1 MiB por lectura. Se excluyen tablas cifradas, LZMA y resolución de nombres. El índice auxiliar ocupa memoria adicional. Solo se probaron muestras generadas en memoria.
+
+## Verificación local de índices PSARC
+
+Ejecutar con Node 24 mediante `node tools/audit-psarc.mjs "directorio de paquetes"`. Recorre subdirectorios, omite enlaces simbólicos y muestra resultados en la terminal sin guardar informes. El lector recibe una vista limitada al índice. El tamaño total del archivo se usa para validar límites sin leer los bloques de recursos. Un código de salida distinto de cero indica archivos rechazados o ausencia de paquetes.
+
+En la copia BCUS98119 se aceptaron las estructuras de dos paquetes .psarc_s y nueve .psarc. Las once cabeceras indican versión 1.3, zlib y bloques de 64 KiB. Total de 80.969 entradas de índice y 2.650.900 bytes de cabeceras e índices. El recuento incluye entradas internas y no equivale a recursos únicos. No se comprobó la descompresión ni la integridad de cada recurso.

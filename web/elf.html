@@ -14,10 +14,15 @@
 <p>Compara la escena de referencia con dibujos indexados y una cola FIFO sintética. Una variante cambia el fondo, la textura y la profundidad.</p>
 <button id="compare">Comparar en WebGPU</button>
 <output id="comparison" aria-live="polite"></output>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem">
+  <div>Textura original<canvas id="original" width="80" height="64"></canvas></div>
+  <div>Tras cambiar un texel<canvas id="changed" width="80" height="64"></canvas></div>
+</div>
 <a href="./">Volver al panel</a>
 </main>
 <script type="module">
-import { renderProbe } from './gpu.mjs';
+import { textureBank } from './texture-memory.mjs';
+import { renderProbe, presentProbe } from './gpu.mjs';
 import { sceneCommands, sceneFIFO } from './rsx-plan.mjs';
 const compare = document.querySelector('#compare');
 const comparison = document.querySelector('#comparison');
@@ -27,14 +32,29 @@ compare.onclick = async () => {
   try {
     const reference = await renderProbe();
     const translated = await renderProbe(navigator.gpu, sceneCommands());
-    const fifo = await renderProbe(navigator.gpu, sceneFIFO());
-    const variant = await renderProbe(navigator.gpu, sceneFIFO(true));
+    const bank = textureBank();
+    const fifo = await renderProbe(navigator.gpu, sceneFIFO(), bank);
+    bank.memory.write32(bank.base + 12, 0xff00ffff);
+    const changed = await renderProbe(navigator.gpu, sceneFIFO(), bank);
+    presentProbe(document.querySelector('#original'), fifo);
+    presentProbe(document.querySelector('#changed'), changed);
+    // Only yellow pixels may change, and all of them must become cyan.
+    let changedPixels = 0;
+    for (let i = 0; i < fifo.pixels.length; i += 4) {
+      const before = fifo.pixels.subarray(i, i+4);
+      const yellow = before[0] === 255 && before[1] === 255 && before[2] === 0;
+      const expected = yellow ? [0,255,255,255] : before;
+      if (!expected.every((v,j) => changed.pixels[i+j] === v)) throw Error('Cambio de textura incorrecto');
+      if (yellow) changedPixels++;
+    }
+    if (!changedPixels) throw Error('No se detectó el cambio de textura');
+    const variant = await renderProbe(navigator.gpu, sceneFIFO(true), bank);
     const pixel = (x,y) => Array.from(variant.pixels.slice((80*y+x)*4,(80*y+x)*4+4)).join(',');
     const controls = pixel(0,0) === '32,64,96,255' && pixel(40,36) === '255,0,255,255' &&
       pixel(60,48) === '255,0,255,255' && pixel(20,16) === '255,0,0,255';
     const same = controls && fifo.ok && reference.pixels.every((v,i) => fifo.pixels[i] === v) && reference.ok && translated.ok && reference.pixels.length === translated.pixels.length &&
       reference.pixels.every((value, i) => value === translated.pixels[i]);
-    comparison.textContent = same ? 'PASS · ' + reference.pixels.length / 4 + ' píxeles idénticos · FIFO y 4 controles correctos' : 'FAIL';
+    comparison.textContent = same ? 'PASS · ' + reference.pixels.length / 4 + ' píxeles idénticos · FIFO y 4 controles correctos · ' + changedPixels + ' píxeles cambiaron de amarillo a cian' : 'FAIL';
   } catch (error) { comparison.textContent = error.message; }
   finally { compare.disabled = false; }
 };

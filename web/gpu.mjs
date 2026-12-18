@@ -1,11 +1,13 @@
+import { fifoTexture, textureBank } from './texture-memory.mjs';
 import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpackRGBA, validatePixels } from './gpu-scene.mjs';
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
-export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
+export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null){
   const state = commands instanceof Uint8Array ?
     (await import('./rsx-plan.mjs')).fifoPlan(commands, VERTICES.length / 5, INDICES.length) : null;
   const draws = state ? state.draws : commands === null ? null :
     (await import('./rsx-plan.mjs')).indexedPlan(commands, INDICES.length);
+  const texels = state ? fifoTexture(bank ?? textureBank(), state.texture) : TEXTURE_RGBA;
   if(!gpu)throw new Error('WebGPU no disponible');
   const adapter=await gpu.requestAdapter();
   if(!adapter)throw new Error('No hay adaptador WebGPU');
@@ -24,8 +26,6 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
     const vertex=upload(VERTICES,GPUBufferUsage.VERTEX);
     const index=upload(INDICES,GPUBufferUsage.INDEX);
     const texture=own(device.createTexture({size:[2,2,1],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}));
-    const texels = TEXTURE_RGBA.slice();
-    if (state?.texture === 16) texels.set([255,0,255,255], 12);
     device.queue.writeTexture({texture},texels,{bytesPerRow:8,rowsPerImage:2},[2,2,1]);
     const sampler=device.createSampler({magFilter:'nearest',minFilter:'nearest'});
     const color=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}));

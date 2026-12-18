@@ -6,7 +6,7 @@
 | PE-003 | Usuario + ChatGPT | Identificar edición disponible y permisos de reutilización de cada repositorio | Registro de procedencia, licencias y región; no publicar | Pendiente |
 | PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | Bloqueada por PE-001/002/003 |
 | PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Bloqueada |
-| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. FIFO sintético validado. Pendientes flujo real y shaders |
+| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. FIFO y texturas sintéticas desde memoria virtual validados. Pendientes flujo real y shaders |
 
 ## Tareas propias de infraestructura
 | ID | Responsable | Tarea | Estado |
@@ -68,7 +68,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-030 | Codex | Loader y memoria real | [Cargador sintético y memoria por páginas](PAGED_MEMORY.md) probados en Chrome y Edge. OPD/TOC/TLS sintéticos probados. Pendientes segmentos parciales, importaciones y equivalencia nativa |
 | PE-031 | Codex | Syscalls y scheduler real | Pendiente D: ABI real y sincronización; reemplazar fixtures |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
-| PE-033 | Codex | VFS y persistencia real | [Lectura por bloques y perfil de disco](STORAGE_FIXTURE.md) probados. Índice PSARC sintético y lectura parcial probados. Pendientes conexión al runtime y persistencia real. |
+| PE-033 | Codex | VFS y persistencia real | [Lectura por bloques y perfil de disco](STORAGE_FIXTURE.md) probados. 11 índices PSARC reales validados y lectura parcial sintética probada. Pendientes conexión al runtime y persistencia real. |
 | PE-034 | Claude | GPU, recursos, rendimiento | Pendiente E: revisar shaders, memoria, streaming y medir cuellos de botella |
 | PE-035 | Codex | Primer arranque autorizado | Pendiente F: log real, menú, misión como hitos distintos |
 | PE-036 | Claude + propietario | Auditoría final legal, seguridad y distribución | Pendiente F: permisos, avisos, dependencias, pruebas; sin publicar automáticamente |
