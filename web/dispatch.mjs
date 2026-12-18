@@ -1,8 +1,15 @@
+function importKey(library, nid) {
+  if (typeof library !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,14}$/.test(library) ||
+      !Number.isInteger(nid) || nid < 0 || nid > 0xffffffff) throw Error('invalid import');
+  return library + ':0x' + nid.toString(16).padStart(8,'0');
+}
+
 // Trusted synchronous callbacks only. Each call owns its register snapshot.
 export class Dispatcher {
   #memory;
   #limit;
   #functions = new Map();
+  #exports = new Map();
   #frames = [];
 
   constructor(memory, limit = 64) {
@@ -21,7 +28,40 @@ export class Dispatcher {
     this.#functions.set(address, { fn, token });
   }
 
-  invalidate(address) { return this.#functions.delete(address); }
+  invalidate(address) {
+    for (const [key, binding] of this.#exports)
+      if (binding.address === address) this.#exports.delete(key);
+    return this.#functions.delete(address);
+  }
+
+  exportFunction(library, nid, address) {
+    const key = importKey(library, nid);
+    if (this.#exports.has(key)) throw Error('duplicate export ' + key);
+    const target = this.#functions.get(address);
+    if (!target || target.token !== this.#memory.executionToken(address))
+      throw Error('invalid export target ' + key);
+    this.#exports.set(key, {address, target});
+  }
+
+  link(imports) {
+    const missing = [];
+    const slots = imports.map(({library, nid}) => {
+      const key = importKey(library, nid);
+      const binding = this.#exports.get(key);
+      if (!binding) missing.push(key);
+      else if (this.#memory.executionToken(binding.address) !== binding.target.token)
+        throw Error('stale import ' + key);
+      return {key, binding};
+    });
+    if (missing.length) throw Error('missing imports: ' + missing.join(', '));
+    return (slot, argument = 0) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= slots.length) throw Error('invalid import slot');
+      const {key, binding} = slots[slot];
+      if (this.#exports.get(key) !== binding ||
+          this.#functions.get(binding.address) !== binding.target) throw Error('stale import ' + key);
+      return this.call(binding.address, argument);
+    };
+  }
 
   call(address, argument = 0, context = undefined) {
     const token = this.#memory.executionToken(address);

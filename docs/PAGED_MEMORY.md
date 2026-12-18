@@ -47,7 +47,7 @@ La escritura comprueba todas las páginas antes de copiar. Si falta permiso, una
 - Se usa un Map disperso de JavaScript para guardar descriptores de páginas mapeadas. La tabla compacta de 512 KiB del diseño inicial sigue siendo una alternativa futura. El coste real de los descriptores depende del motor.
 - El límite predeterminado de 64 MiB admite 1.024 bloques de datos. Es configurable y excluye descriptores, copias de lectura y otros gastos de JavaScript. Cada lectura individual también está limitada al presupuesto. Liberar quita la referencia al bloque. El recolector decide cuándo recupera la RAM.
 - Las páginas empiezan sin bloque. Cada primera escritura reserva un Uint8Array de 64 KiB por página nueva. El remapeo comienza en cero. El rango de direcciones se comprueba antes de cualquier conversión a 32 bits.
-- Las regiones se mapean en páginas enteras. La página cero y el tramo ambiguo principal/RSX quedan bloqueados. Las ventanas TLS y de callbacks exigen su rol. Es una política de prueba administrada por el mismo código de confianza. Faltan regiones parciales, permisos por segmento ELF, dispositivos y concurrencia.
+- En PET1 y PET2 las regiones se mapean en páginas enteras. La página cero y el tramo ambiguo principal/RSX quedan bloqueados. Las ventanas TLS y de callbacks exigen su rol. Es una política de prueba administrada por el mismo código de confianza. PET3 añade regiones parciales y permisos por segmento. Faltan dispositivos y concurrencia.
 - El despachador admite funciones JavaScript síncronas de confianza. Comprueba alineación de cuatro bytes, permiso de ejecución y vigencia del registro. Los cambios de permisos y remapeos generan una nueva identidad de página. Solo la nueva identidad permite registrar destinos vigentes.
 - Cada llamada copia 32 registros sintéticos de 32 bits, recibe el argumento en el registro 3 y devuelve un entero sin signo de 32 bits. Al volver o producirse una excepción se descarta el marco hijo. Los cambios en memoria compartida por las llamadas permanecen. El límite predeterminado es de 64 llamadas anidadas.
 - El caso de profundidad se inspira en runtime/ppu/tests/test_ppu_dispatch_depth.cpp de la referencia 0.20.0. No se ha verificado equivalencia nativa. Faltan registros PPU de 64 bits, fibras, OPD, TOC, TLS, ejecución WASM y conexión con el cargador.
@@ -79,3 +79,20 @@ El segundo formato usa la marca PET2. Como en tools/make_smoke_elf.py de la refe
 La cabecera PT_TLS identifica una plantilla dentro del segmento de datos. Se copian cuatro bytes iniciales y los doce restantes se leen como ceros. Se reserva una página independiente por contexto, con 16 posiciones posibles en la ventana TLS de 1 MiB. El registro 13 apunta directamente a esa página por convención de prueba. No se reproduce el ABI completo de los hilos PPU.
 
 El global vale 41 y cada contador local comienza en 1. Dos llamadas en A devuelven 42 y 43. La primera en B devuelve 42. Se simulan dos contextos secuenciales dentro de un Worker. Los contadores de memoria del JSON corresponden solo a PET1. PET2 comprueba la liberación por separado. Falta validar hilos simultáneos, desplazamientos TLS reales y descriptores adicionales.
+
+## PET3 · Segmentos parciales y enlaces por NID
+
+El botón «Ejecutar prueba» del [diagnóstico local](http://127.0.0.1:8080/elf.html) ejecuta tres muestras. PET3 usa entrada directa, independiente de la variante PET2 con OPD y TLS. La tercera muestra asigna una sola página de 64 KiB.
+
+| Intervalo, fin excluido | Permiso | Contenido |
+| --- | --- | --- |
+| 0x10000 a 0x10008 | RX | Dos destinos de funciones JavaScript |
+| 0x10008 a 0x10100 | Ninguno | Hueco |
+| 0x10100 a 0x10110 | RW | Valor inicial 41 y doce bytes BSS |
+| 0x10110 a 0x20000 | Ninguno | Resto de la página |
+
+El cargador ordena los segmentos, rechaza intersecciones incluso sobre BSS y cobra cada página una sola vez contra el presupuesto. Tras copiar los datos en privado, sella los intervalos. El acceso se valida en su totalidad antes de escribir. El permiso de ejecución cubre cuatro bytes y el cambio global de permisos se bloquea en páginas selladas. Liberar una página descarta todas sus regiones.
+
+La cabecera privada 0x60000001 describe hasta 256 importaciones de 20 bytes. Cada registro contiene 16 bytes para un nombre ASCII terminado y rellenado con ceros, más un NID big-endian sin signo de 32 bits. El enlazador usa la pareja biblioteca y NID, exige una función previamente registrada y rechaza el enlace completo si faltan destinos. Las llamadas utilizan el índice del registro y el despachador habitual. Invalidar la función obliga a volver a exportar y enlazar.
+
+La muestra usa demoMath y el identificador ficticio 0xf0000001. La función suma uno al valor 41 y el resultado 42 se guarda en BSS. También se verifican el retorno al marco anterior y el rechazo de un enlace invalidado. Este formato privado no interpreta tablas PRX comerciales, no implementa bibliotecas de PS3 y no ejecuta instrucciones invitadas.

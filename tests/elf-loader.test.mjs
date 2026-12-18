@@ -6,7 +6,7 @@ import { PAGE } from '../web/virtual-memory.mjs';
 
 test('synthetic load, dispatch, memory and release', () => {
   const report = runElfProbe();
-  assert.equal(report.checks.length, 20);
+  assert.equal(report.checks.length, 28);
   assert.equal(report.checksum, 33550336);
   assert.equal(report.initial.mappedBytes, 3 * PAGE);
 });

@@ -144,3 +144,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - [Auditoría PSARC](STORAGE_FIXTURE.md) estructural de 11/11 paquetes en modo de lectura. Sin extraer recursos ni registrar rutas personales.
 - [Texturas virtuales](reviews/PE-006.md) verificadas en Chrome y Edge con datos sintéticos. node --test tests/texture-memory.test.mjs pasó cuatro pruebas. python tools/check.py pasó 23 pruebas Python y 172 Node.
+
+## PE-030 y PE-015 · PET3
+
+- [Segmentos parciales y resolución sintética](PAGED_MEMORY.md). Nueve pruebas nuevas de regiones y enlaces. python tools/check.py pasó 23 de Python y 181 de Node.
+- [Chrome](reviews/PET3-chrome.json) y [Edge](reviews/PET3-edge.json) pasaron 28 comprobaciones cada uno en un Worker. Ocho de ellas corresponden a PET3. Las cifras de memoria y tiempos del informe siguen midiendo PET1.
+- Sin acceso al juego ni cambios en la ABI WASM. Pendientes formato de importaciones real, equivalencia nativa y ejecución WASM.

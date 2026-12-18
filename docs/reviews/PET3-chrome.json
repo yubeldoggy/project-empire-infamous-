@@ -1,0 +1,56 @@
+{
+  "browser": "chrome",
+  "version": "159.0.8154.110",
+  "headless": true,
+  "ok": true,
+  "scope": "synthetic-only",
+  "checks": [
+    "segments",
+    "zero-fill",
+    "lazy-bss",
+    "code-write",
+    "data-execute",
+    "unknown-target",
+    "restore",
+    "nested-call",
+    "cross-page",
+    "protected-tail",
+    "no-partial-write",
+    "checksum",
+    "release",
+    "after-release",
+    "truncated",
+    "opd",
+    "tls-zero",
+    "toc",
+    "tls-isolation",
+    "context-release",
+    "shared-page",
+    "region-gap",
+    "region-write",
+    "region-execute",
+    "missing-nid",
+    "import-return",
+    "linked-nid",
+    "invalidated-nid"
+  ],
+  "initial": {
+    "mappedBytes": 196608,
+    "residentBytes": 131072,
+    "budgetBytes": 67108864
+  },
+  "peak": {
+    "mappedBytes": 196608,
+    "residentBytes": 196608,
+    "budgetBytes": 67108864
+  },
+  "final": {
+    "mappedBytes": 0,
+    "residentBytes": 0,
+    "budgetBytes": 67108864
+  },
+  "loadMs": 0.8400000333786011,
+  "pairs": 8192,
+  "elapsedMs": 20.77999997138977,
+  "checksum": 33550336
+}

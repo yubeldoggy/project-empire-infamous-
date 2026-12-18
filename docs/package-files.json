@@ -55,6 +55,7 @@
   "tests/disc.test.mjs",
   "tests/dispatch.test.mjs",
   "tests/elf-loader.test.mjs",
+  "tests/regions-imports.test.mjs",
   "tests/virtual-memory.test.mjs",
   "tests/gpu-scene.test.mjs",
   "tests/input.test.mjs",

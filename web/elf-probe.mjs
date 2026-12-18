@@ -49,6 +49,27 @@ export function contextImage() {
   return bytes;
 }
 
+// One page: 8 bytes RX, a gap, then 4 initialized bytes and 12 BSS bytes.
+export function importImage() {
+  const bytes = new Uint8Array(0x240);
+  bytes.set(syntheticImage());
+  const v = new DataView(bytes.buffer);
+  v.setUint32(12, 0x50455433);
+  v.setUint16(56, 3);
+  v.setBigUint64(104, 8n);
+  v.setBigUint64(136, 0x10100n);
+  v.setBigUint64(144, 0x10100n);
+  v.setBigUint64(160, 16n);
+  v.setUint32(176, 0x60000001);
+  v.setUint32(180, 4);
+  v.setBigUint64(184, 0x210n);
+  v.setBigUint64(208, 20n);
+  v.setBigUint64(216, 20n);
+  bytes.set(new TextEncoder().encode('demoMath'), 0x210);
+  v.setUint32(0x220, 0xf0000001);
+  return bytes;
+}
+
 export function runElfProbe() {
   const checks = [];
   function verify(name, condition) {
@@ -117,6 +138,25 @@ export function runElfProbe() {
     threads.call(ext.code, 0, b) === 42);
   for (const addr of [a.tls, b.tls, PAGE, data, boundary]) ext.memory.unmap(addr);
   verify('context-release', ext.memory.stats.mappedBytes === 0);
+  const image3 = loadSyntheticElf(importImage(), PAGE);
+  const vm = image3.memory, dispatch = new Dispatcher(vm);
+  verify('shared-page', vm.stats.residentBytes === PAGE && vm.read32(0x10104) === 0);
+  denied('region-gap', () => vm.read32(PAGE+8), 'unmapped');
+  denied('region-write', () => vm.write32(PAGE,0), 'permission denied');
+  denied('region-execute', () => dispatch.call(0x10100), 'permission denied');
+  denied('missing-nid', () => dispatch.link(image3.imports), 'missing imports: demoMath:0xf0000001');
+  dispatch.register(PAGE+4, ({registers}) => registers[3]+1);
+  dispatch.exportFunction('demoMath',0xf0000001,PAGE+4);
+  const invoke = dispatch.link(image3.imports);
+  dispatch.register(image3.entry, frame => {
+    vm.write32(0x10104, invoke(0, vm.read32(0x10100)));
+    verify('import-return', dispatch.current === frame);
+    return vm.read32(0x10104);
+  });
+  verify('linked-nid', dispatch.call(image3.entry) === 42 && dispatch.depth === 0);
+  dispatch.invalidate(PAGE+4);
+  denied('invalidated-nid', () => invoke(0), 'stale import demoMath:0xf0000001');
+  vm.unmap(PAGE);
   return { scope: 'synthetic-only', checks, initial, peak, final: m.stats,
     loadMs, pairs: 8192, elapsedMs, checksum };
 }

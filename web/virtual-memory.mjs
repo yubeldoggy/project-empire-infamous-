@@ -51,9 +51,38 @@ export class VirtualMemory {
     }
   }
 
-  #page(address, permission) {
+  // Seal a staged page with disjoint byte ranges. Gaps remain inaccessible.
+  sealPage(address, regions) {
+    checkRange(address, PAGE);
+    if (address % PAGE || !regions.length) throw new Error('invalid page layout');
+    const page = this.#page(address);
+    if (page.regions || page.mode !== 'rw') throw new Error('not a staging page');
+    let last = 0;
+    page.regions = regions.map(({start, end, mode}) => {
+      permissions(mode);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < last ||
+          end <= start || end > PAGE) throw new Error('invalid region');
+      last = end;
+      return {start, end, mode};
+    });
+    page.token = Symbol();
+  }
+
+  #page(address, permission, length = 1) {
     const page = this.#pages.get(Math.floor(address / PAGE));
     if (!page) throw new Error('unmapped');
+    if (permission && page.regions) {
+      let cursor = address % PAGE;
+      const end = cursor + length;
+      for (const region of page.regions) {
+        if (region.end <= cursor) continue;
+        if (region.start > cursor) break;
+        if (!region.mode.includes(permission)) throw new Error('permission denied');
+        cursor = region.end;
+        if (cursor >= end) return page;
+      }
+      throw new Error('unmapped');
+    }
     if (permission && !page.mode.includes(permission)) throw new Error('permission denied');
     return page;
   }
@@ -63,6 +92,7 @@ export class VirtualMemory {
     if (address % PAGE) throw new RangeError('unaligned page');
     permissions(mode);
     const page = this.#page(address);
+    if (page.regions) throw new Error('sealed page');
     if (page.mode !== mode) {
       page.mode = mode;
       page.token = Symbol();
@@ -79,7 +109,7 @@ export class VirtualMemory {
   executionToken(address) {
     checkRange(address, 4);
     if (address % 4) throw new RangeError('unaligned function');
-    return this.#page(address, 'x').token;
+    return this.#page(address, 'x', 4).token;
   }
 
   #chunks(address, size, permission) {
@@ -88,7 +118,7 @@ export class VirtualMemory {
     for (let pos = 0; pos < size;) {
       const offset = (address + pos) % PAGE;
       const length = Math.min(size - pos, PAGE - offset);
-      chunks.push({ page: this.#page(address + pos, permission), offset, pos, length });
+      chunks.push({ page: this.#page(address + pos, permission, length), offset, pos, length });
       pos += length;
     }
     return chunks;

@@ -20,7 +20,7 @@ En «Archivos locales», usa «Carpeta» y selecciona el directorio que contiene
 
 ### Probar el cargador ELF
 
-Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker comprueba dos imágenes sintéticas, permisos de memoria y contextos de ejecución. Pulsa «Comparar en WebGPU» para verificar el dibujo indexado frente a la escena de referencia. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).
+Con el servidor activo, abre [el diagnóstico ELF](http://127.0.0.1:8080/elf.html) y pulsa **Ejecutar prueba**. Un Worker comprueba tres imágenes sintéticas, permisos por región, contextos de ejecución e importaciones por biblioteca y NID. Pulsa «Comparar en WebGPU» para verificar el dibujo indexado frente a la escena de referencia. No necesitas seleccionar archivos. Consulta [el diseño y los resultados](docs/PAGED_MEMORY.md).
 
 ## Explorar el proyecto
 
