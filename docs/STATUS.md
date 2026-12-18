@@ -95,3 +95,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - Fuentes en build/pe001/ps3recomp-master.zip desde https://codeload.github.com/sp00nznet/ps3recomp/zip/refs/heads/master . SHA-256 idéntico a docs/source-lock.json. CMakeLists.txt confirma 0.20.0, biblioteca ps3recomp_runtime y SDL2 para cellPad y cellAudio fuera de Windows.
 - Windows: wsl.exe --list --verbose informa que WSL no está instalado. CMake no está en PATH. python tools/build_pe001.py valida el hash y sale con código 1 por falta de Linux. Sin compilación ni detección efectiva de SDL2.
 - En Ubuntu 24.04 con autorización, ejecutar sudo apt-get update y sudo apt-get install build-essential cmake pkg-config libsdl2-dev python3 . Desde Project-Empire ejecutar python3 tools/build_pe001.py . Verificar versión SDL2, detección por CMake y salida 0. ATRAC LGPL desactivado. La ejecución de ps3recomp_boot_smoke queda para la tercera tarea.
+
+## Revisión estática de PS3Recomp 0.20.0
+
+- [Seguridad](reviews/SEGURIDAD.md) · SHA-256 verificado con Get-FileHash. Comparación mediante zipfile de 1.181 archivos sin diferencias. Revisión dirigida de red, identidad, archivos, procesos y dependencias mediante búsquedas con rg y lectura de fuentes.
+- [PE-002](reviews/PE-002.md) · Matriz de portabilidad y diagnóstico aritmético de los dos PT_LOAD. Pendiente validar las propuestas en ejecución.
+- Solo documentación. Sin instalar herramientas, ejecutar código de PS3Recomp, modificar referencias ni reiniciar Windows. PE-001 sigue pendiente.
