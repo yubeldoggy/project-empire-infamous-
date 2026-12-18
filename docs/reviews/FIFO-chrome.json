@@ -1,0 +1,50 @@
+{
+  "browser": "chrome",
+  "version": "159.0.8154.110",
+  "headless": true,
+  "ok": true,
+  "scope": "synthetic-only",
+  "checks": [
+    "segments",
+    "zero-fill",
+    "lazy-bss",
+    "code-write",
+    "data-execute",
+    "unknown-target",
+    "restore",
+    "nested-call",
+    "cross-page",
+    "protected-tail",
+    "no-partial-write",
+    "checksum",
+    "release",
+    "after-release",
+    "truncated",
+    "opd",
+    "tls-zero",
+    "toc",
+    "tls-isolation",
+    "context-release"
+  ],
+  "initial": {
+    "mappedBytes": 196608,
+    "residentBytes": 131072,
+    "budgetBytes": 67108864
+  },
+  "peak": {
+    "mappedBytes": 196608,
+    "residentBytes": 196608,
+    "budgetBytes": 67108864
+  },
+  "final": {
+    "mappedBytes": 0,
+    "residentBytes": 0,
+    "budgetBytes": 67108864
+  },
+  "loadMs": 1,
+  "pairs": 8192,
+  "elapsedMs": 16.009999990463257,
+  "checksum": 33550336,
+  "graphics": "PASS · 5120 píxeles idénticos · FIFO y 4 controles correctos",
+  "archive": "PSARC · zlib · 2 entradas · 3 bloques · índice y cabecera: 98 bytes. Solo se comprobó la estructura."
+}

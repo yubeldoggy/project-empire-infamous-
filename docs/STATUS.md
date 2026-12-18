@@ -133,3 +133,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - El verificador local confirmó el perfil de referencia por metadatos. No se guardaron archivos del disco, rutas personales ni volcado de cabeceras en el repositorio.
 - Con datos sintéticos, Chrome y Edge comprobaron selección, resultado y desmontaje. Un Blob simulado de 8 GiB cubrió el cruce de 4 GiB y el último byte sin reservar ese volumen.
 - node --test tests/disc.test.mjs pasó siete pruebas. python tools/check.py pasó 23 pruebas Python y 160 Node. Sin ejecución del juego ni integración del cargador con EBOOT.BIN.
+
+## PE-033 y PE-006 · PSARC y FIFO
+
+- [Lector por rangos](STORAGE_FIXTURE.md) probado en Node con bloques zlib, sin compresión, truncados y dañados. Chrome y Edge identificaron el índice sintético de dos entradas y tres bloques.
+- [Comparación gráfica](reviews/PE-006.md) validada en ambos navegadores con perfiles temporales. Se corrigió el desplazamiento de una muestra de prueba que sobrescribía el inicio de primitivas.
+- node --test tests/archive-fifo.test.mjs pasó ocho pruebas. python tools/check.py pasó 23 de Python y 168 de Node. Sin lectura de archivos originales del juego en esta etapa.

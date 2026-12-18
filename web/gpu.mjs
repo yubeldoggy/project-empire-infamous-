@@ -2,7 +2,9 @@ import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpac
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
 export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
-  const draws = commands === null ? null :
+  const state = commands instanceof Uint8Array ?
+    (await import('./rsx-plan.mjs')).fifoPlan(commands, VERTICES.length / 5, INDICES.length) : null;
+  const draws = state ? state.draws : commands === null ? null :
     (await import('./rsx-plan.mjs')).indexedPlan(commands, INDICES.length);
   if(!gpu)throw new Error('WebGPU no disponible');
   const adapter=await gpu.requestAdapter();
@@ -22,7 +24,9 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
     const vertex=upload(VERTICES,GPUBufferUsage.VERTEX);
     const index=upload(INDICES,GPUBufferUsage.INDEX);
     const texture=own(device.createTexture({size:[2,2,1],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}));
-    device.queue.writeTexture({texture},TEXTURE_RGBA,{bytesPerRow:8,rowsPerImage:2},[2,2,1]);
+    const texels = TEXTURE_RGBA.slice();
+    if (state?.texture === 16) texels.set([255,0,255,255], 12);
+    device.queue.writeTexture({texture},texels,{bytesPerRow:8,rowsPerImage:2},[2,2,1]);
     const sampler=device.createSampler({magFilter:'nearest',minFilter:'nearest'});
     const color=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}));
     const depth=own(device.createTexture({size:[WIDTH,HEIGHT,1],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT}));
@@ -30,15 +34,18 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null){
     const messages=await shader.getCompilationInfo();
     const errors=messages.messages.filter(m=>m.type==='error');
     if(errors.length)throw new Error(errors.map(m=>m.message).join('\n'));
-    const pipeline=await device.createRenderPipelineAsync({layout:'auto',vertex:{module:shader,entryPoint:'vs',buffers:[{arrayStride:20,attributes:[{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x2'}]}]},fragment:{module:shader,entryPoint:'fs',targets:[{format:'rgba8unorm'}]},primitive:{topology:'triangle-list'},depthStencil:{format:'depth24plus',depthWriteEnabled:true,depthCompare:'less'}});
+    const pipeline=await device.createRenderPipelineAsync({layout:'auto',vertex:{module:shader,entryPoint:'vs',buffers:[{arrayStride:20,attributes:[{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x2'}]}]},fragment:{module:shader,entryPoint:'fs',targets:[{format:'rgba8unorm'}]},primitive:{topology:'triangle-list'},depthStencil:{format:'depth24plus',depthWriteEnabled:state?.depth ?? true,depthCompare:state?.depth === false ? 'always' : 'less'}});
     const bindGroup=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:texture.createView()},{binding:1,resource:sampler}]});
     const pitch=rowPitch(WIDTH);
     const readback=own(device.createBuffer({size:pitch*HEIGHT,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}));
     const encoder=device.createCommandEncoder();
-    const pass=encoder.beginRenderPass({colorAttachments:[{view:color.createView(),clearValue:{r:0,g:0,b:0,a:1},loadOp:'clear',storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});
+    const pass=encoder.beginRenderPass({colorAttachments:[{view:color.createView(),clearValue:state?.clear ?? [0,0,0,1],loadOp:'clear',storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});
     pass.setPipeline(pipeline);pass.setBindGroup(0,bindGroup);pass.setVertexBuffer(0,vertex);pass.setIndexBuffer(index,'uint16');
     if (draws) {
-      for (const {first,count} of draws) pass.drawIndexed(count,1,first);
+      for (const {first,count,indexed = true} of draws) {
+        if (indexed) pass.drawIndexed(count,1,first);
+        else pass.draw(count,1,first);
+      }
     } else {
       pass.drawIndexed(3,1,0); // near first
       pass.drawIndexed(6,1,3); // far second; depth must preserve near triangle

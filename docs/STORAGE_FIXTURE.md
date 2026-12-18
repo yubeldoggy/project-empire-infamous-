@@ -28,3 +28,11 @@ for await (const {offset, bytes} of vfs.blocks(path, {signal})) {
   await consumir(offset, bytes);
 }
 ```
+
+## PE-033 · Índice PSARC y rangos
+
+En Archivos locales, elegir un solo archivo .psarc o .psarc_s con el selector Archivos. El panel muestra el códec, entradas, bloques y tamaño de cabecera más índice. La extensión no garantiza compatibilidad. El panel no extrae contenido ni guarda nombres en diagnósticos.
+
+El módulo web/psarc.mjs expone openArchive(vfs, path). El resultado permite stat(id) y read(id, inicio, longitud) por número de entrada. La lectura usa sumas acumuladas para localizar el bloque sin recorrer el contenido anterior. Los bloques sin comprimir se leen por rango y los zlib se descomprimen de uno en uno. La integridad de datos comprimidos solo se comprueba al leer los bloques solicitados.
+
+Subconjunto experimental basado en la [descripción de PSARC](https://www.psdevwiki.com/ps3/PlayStation_archive_%28PSARC%29). Versiones 1.3 y 1.4, cabecera de 32 bytes, entradas de 30, campos de 40 bits, bloques de 64 KiB y tabla de tamaños de 16 bits. Límite de 100.000 entradas, 8 MiB de índice con cabecera y 1 MiB por lectura. Se excluyen tablas cifradas, LZMA y resolución de nombres. El índice auxiliar ocupa memoria adicional. Solo se probaron muestras generadas en memoria.

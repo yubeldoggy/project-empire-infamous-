@@ -56,6 +56,17 @@ async function mount(input,other){
       fileOut.dataset.state = result.referenceMatch ? 'pass' : 'other';
       return;
     }
+    if (input === files && list.length === 1 && /\.psarc(_s)?$/i.test(list[0].path)) {
+      const {openArchive} = await import('./psarc.mjs');
+      const archive = await openArchive(vfs, list[0].path);
+      if (version !== mountVersion) return;
+      mounted = vfs;
+      fileOut.textContent = 'PSARC · ' + archive.codec + ' · ' + archive.count +
+        ' entradas · ' + archive.blocks + ' bloques · índice y cabecera: ' + archive.toc +
+        ' bytes. Solo se comprobó la estructura.';
+      fileOut.dataset.state = 'pass';
+      return;
+    }
     const first=list[0],length=Math.min(first.size,65536);
     const hash=await vfs.hashRange(first.path,0,length);
     if(version!==mountVersion)return;
