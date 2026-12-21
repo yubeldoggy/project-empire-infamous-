@@ -1,17 +1,23 @@
 import {rangeClient} from './range-channel.mjs';
-import {renderProbe,presentProbe} from './gpu.mjs';
+import {probeSession,presentProbe} from './gpu.mjs';
 import {sceneFIFO} from './rsx-plan.mjs';
 import {textureBank} from './texture-memory.mjs';
-import {TextureCache} from './texture-cache.mjs';
+import {instantiateCore} from './wasm-core.mjs';
+import {createGuestMemory} from './memory.mjs';
 
 function check(ok,message) {
   if (!ok) throw Error(message);
 }
 
 async function workerProbe() {
+  const response = await fetch('./wasm/empire.wasm');
+  check(response.ok,'Falta el núcleo WASM');
+  const core = await instantiateCore(await response.arrayBuffer());
+  const guest = createGuestMemory(core);
+  const start = guest.size-6;
+  for (let i=0;i<6;i++) guest.write(start+i,1,170n);
   const worker = new Worker('./range-probe-worker.mjs',{type:'module'});
   const client = rangeClient(m=>worker.postMessage(m),4);
-  const out = new Uint8Array(6).fill(170);
   let signal, timer;
   const wait = expected => new Promise((resolve,reject) => {
     timer = setTimeout(()=>reject(Error('Sin respuesta: '+expected)),5000);
@@ -29,19 +35,22 @@ async function workerProbe() {
   try {
     worker.postMessage('hold');
     const held = wait('held');
-    const pending = client.read(0,4,out);
+    const pending = client.readGuest(0,4,core,start);
     await held;
     const pong = wait('pong');
     worker.postMessage('ping');
     await pong;
     client.cancel();
     check((await pending).status === 'cancelled','No se canceló');
-    check((await client.read(0,1,out)).status === 'busy','Proveedor sin límite');
+    check((await client.readGuest(0,1,core,start)).status === 'busy','Proveedor sin límite');
     worker.postMessage('release');
-    const result = await client.read(2,4,out.subarray(1));
+    const read = client.readGuest(2,4,core,start+1);
+    core.memory.grow(1);
+    const result = await read;
     check(result.status === 'ok' && result.valid === 2 &&
-      out.join() === '170,18,19,170,170,170','Escritura fuera de rango');
-    return 'L2/L4 · Worker respondió durante la espera, canceló y volvió a leer';
+      guest.read(start,4) === 0xaa1213aan && guest.read(start+4,2) === 0xaaaan,
+      'Escritura fuera de rango');
+    return 'Worker → WASM · cancelación, crecimiento, lectura parcial y límites verificados';
   } finally {
     clearTimeout(timer);
     client.close();
@@ -76,19 +85,23 @@ function deliver(canvas,frame,image) {
 }
 
 async function graphics(canvas,log) {
-  const adapter = await navigator.gpu?.requestAdapter();
-  check(adapter,'WebGPU bloqueado o sin adaptador');
-  const device = await adapter.requestDevice();
-  const bank = textureBank(), cache = new TextureCache(device,bank.memory,32);
+  const bank = textureBank(), renderer = probeSession(navigator.gpu,bank);
   const colors = [0xffff0000,0xff00ff00,0xff0000ff,0xffffffff];
   const inputs = {A:colors,black:Array(4).fill(0xff000000),B:[...colors].reverse()};
   const frames = [], session = crypto.randomUUID();
+  let previousGeneration = 0;
   try {
     for (const pattern of ['A','black','A','A','B']) {
       const frame = {session,id:frames.length+1,pattern,produced:performance.now()};
-      inputs[pattern].forEach((argb,i)=>bank.memory.write32(bank.base+4*i,argb));
-      const result = await renderProbe(navigator.gpu,sceneFIFO(),bank,null,cache,
+      if (frame.id !== 4)
+        inputs[pattern].forEach((argb,i)=>bank.memory.write32(bank.base+4*i,argb));
+      if (frame.id === 4) await renderer.simulateLoss();
+      const {image:result,generation,uploads} = await renderer.draw(sceneFIFO(),
         ()=>{frame.submitted=performance.now();});
+      frame.generation = generation;
+      if (frame.id === 4)
+        check(generation > previousGeneration && uploads === 1,'Recuperación incompleta');
+      previousGeneration = generation;
       frame.read = performance.now();
       const image = sample(result);
       check(frame.submitted !== undefined && matches(image.pixels,pattern),'GPU #'+frame.id);
@@ -105,8 +118,7 @@ async function graphics(canvas,log) {
     log({G1:frames.length,G2,G3});
     check(G2 === 'missing-write' && G3 === 'stale-pixels','Control negativo');
   } finally {
-    cache.close();
-    device.destroy();
+    renderer.close();
   }
 }
 

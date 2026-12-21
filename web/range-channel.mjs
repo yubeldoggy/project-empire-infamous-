@@ -1,4 +1,20 @@
 import {MAX_READ} from './vfs.mjs';
+import {createGuestMemory} from './memory.mjs';
+
+// Keep only the arena coordinates while the Worker is reading.
+class GuestTarget {
+  constructor(core,offset) {
+    const {size} = createGuestMemory(core);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > size)
+      throw RangeError('guest offset');
+    this.memory = core.memory;
+    this.start = (core.empire_memory_ptr() >>> 0) + offset;
+    this.length = size - offset;
+  }
+  set(bytes) {
+    new Uint8Array(this.memory.buffer,this.start,bytes.length).set(bytes);
+  }
+}
 
 function count(size, offset, length) {
   if (![size,offset,length].every(Number.isSafeInteger) || offset < 0 ||
@@ -49,13 +65,16 @@ export function rangeClient(send, size, now = () => performance.now()) {
     finish(status);
     send({type:'cancel',session,id});
   }
-  return {
+  const client = {
     cancel: () => cancel(),
     close() { closed = true; cancel('closed'); },
+    async readGuest(offset,length,core,destination,timeout) {
+      return client.read(offset,length,new GuestTarget(core,destination),timeout);
+    },
     async read(offset,length,target,timeout = 5000) {
       if (closed || pending) return {status:closed ? 'closed' : 'busy',valid:0};
       const n = count(size,offset,length);
-      if (!(target instanceof Uint8Array) || target.length < n ||
+      if (!(target instanceof Uint8Array || target instanceof GuestTarget) || target.length < n ||
           !Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)
         throw RangeError('destination or timeout');
       const id = ++next;
@@ -77,8 +96,10 @@ export function rangeClient(send, size, now = () => performance.now()) {
       if (status !== 'ok' || valid !== p.n || !(bytes instanceof Uint8Array) ||
           bytes.length !== p.n || bytes.buffer.byteLength !== p.n ||
           p.target.length < p.n) return finish('io');
-      if (p.n) p.target.set(bytes);
+      try { if (p.n) p.target.set(bytes); }
+      catch { return finish('io'); }
       finish('ok',p.n);
     }
   };
+  return client;
 }

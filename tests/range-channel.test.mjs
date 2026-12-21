@@ -2,6 +2,40 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rangeClient,rangeProvider} from '../web/range-channel.mjs';
 import {ReadOnlyVFS} from '../web/vfs.mjs';
+import {readFile} from 'node:fs/promises';
+import {instantiateCore} from '../web/wasm-core.mjs';
+import {createGuestMemory} from '../web/memory.mjs';
+
+const loadCore = async () => instantiateCore(
+  await readFile(new URL('../web/wasm/empire.wasm',import.meta.url)));
+
+test('WASM conserva los límites de la zona invitada al crecer',async () => {
+  const core = await loadCore(), guest = createGuestMemory(core);
+  const sent = [], client = rangeClient(m=>sent.push(m),4);
+  const end = guest.size;
+  await assert.rejects(client.readGuest(0,2,core,end-1),RangeError);
+  await assert.rejects(client.readGuest(0,1,core,-1),RangeError);
+  assert.equal(sent.length,0);
+  guest.write(end-2,2,0xaabbn);
+  const pending = client.readGuest(3,4,core,end-1);
+  core.memory.grow(1);
+  client.receive({...reply(sent[0]),bytes:Uint8Array.of(19)});
+  assert.deepEqual(await pending,{status:'ok',valid:1});
+  assert.equal(guest.read(end-2,2),0xaa13n);
+  await assert.rejects(client.readGuest(0,1,core,end),RangeError);
+});
+
+test('WASM ignora respuestas canceladas incluso tras renovar la memoria',async () => {
+  const core = await loadCore(), guest = createGuestMemory(core);
+  const sent = [], client = rangeClient(m=>sent.push(m),4);
+  guest.write(0,1,0xaan);
+  const pending = client.readGuest(0,1,core,0);
+  client.cancel();
+  core.memory.grow(1);
+  client.receive(reply(sent[0]));
+  assert.equal((await pending).status,'cancelled');
+  assert.equal(guest.read(0,1),0xaan);
+});
 
 const target = () => new Uint8Array(6).fill(170);
 const reply = req => ({...req,status:'ok',valid:1,bytes:Uint8Array.of(16)});

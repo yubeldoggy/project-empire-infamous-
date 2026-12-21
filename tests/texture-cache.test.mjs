@@ -3,6 +3,55 @@ import assert from 'node:assert/strict';
 import {VirtualMemory, PAGE} from '../web/virtual-memory.mjs';
 import {textureBank} from '../web/texture-memory.mjs';
 import {TextureCache} from '../web/texture-cache.mjs';
+import {probeSession} from '../web/gpu.mjs';
+
+function simulatedGPU() {
+  const devices = [];
+  const gpu = {requestAdapter:async ()=>({requestDevice:async ()=>{
+    let lose;
+    const device = {
+      lost:new Promise(resolve=>{lose=resolve;}),
+      destroy(){ this.destroyed=true; lose({reason:'destroyed'}); }
+    };
+    devices.push(device);
+    return device;
+  }})};
+  return {devices,session:probeSession(gpu,textureBank())};
+}
+
+test('WebGPU recupera un dibujo interrumpido y descarta el resultado anterior',async () => {
+  const {devices,session} = simulatedGPU();
+  let complete;
+  const result = await session.draw(null,null,async ()=>{
+    if (devices.length === 2) return 'nuevo';
+    devices[0].destroy();
+    return new Promise(resolve=>{complete=resolve;});
+  });
+  complete('antiguo');
+  assert.equal(result.image,'nuevo');
+  assert.equal(result.generation,2);
+  session.close();
+  assert.ok(devices.every(d=>d.destroyed));
+  await assert.rejects(session.draw(null),/cerrada/);
+});
+
+test('WebGPU limita la recuperación a un reintento por dibujo',async () => {
+  const {devices,session} = simulatedGPU();
+  await assert.rejects(session.draw(null,null,async ()=>{
+    devices.at(-1).destroy();
+    return new Promise(()=>{});
+  }),/repetida/);
+  assert.equal(devices.length,2);
+  session.close();
+});
+
+test('WebGPU propaga errores de dibujo sin repetirlos',async () => {
+  const {devices,session} = simulatedGPU();
+  await assert.rejects(session.draw(null,null,async ()=>{throw Error('shader');}),/shader/);
+  assert.equal(devices.length,1);
+  assert.ok(devices[0].destroyed);
+  session.close();
+});
 
 globalThis.GPUTextureUsage ??= {TEXTURE_BINDING:4,COPY_DST:2};
 function setup(limit=32) {

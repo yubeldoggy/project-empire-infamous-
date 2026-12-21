@@ -174,3 +174,11 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python -m build.stage-b` (automatización local temporal). Chrome quedó bloqueado al iniciar Crashpad en el entorno restringido. Con perfil temporal fuera de ese entorno, Chrome 159.0.8154.110 pasó. Para repetir sin automatización, ejecutar `python tools/serve.py`, abrir http://127.0.0.1:8080/stage-b.html y pulsar «Ejecutar diagnóstico local».
 - El Worker respondió durante la espera, rechazó otra lectura mientras seguía ocupado y aceptó una lectura parcial tras liberar el proveedor. G1 verificó cinco entregas A, negro, A, A, B. G2 detectó la escritura omitida y G3 los píxeles antiguos. Se muestrean cuatro puntos de la escena WebGPU en un lienzo 2×2. No se mide presentación física ni rendimiento.
 - `python tools/check.py` pasó 25 pruebas Python y 206 Node. Sin integración con WASM ni archivos comerciales.
+
+## PE-012 · Lectura en WASM y recuperación del diagnóstico WebGPU
+
+- `readGuest` copia únicamente los bytes válidos en la zona invitada del núcleo WASM existente. Conserva el desplazamiento y crea la vista al recibir la respuesta. El crecimiento de la memoria lineal no amplía esa zona. Cerrar el canal antes de reutilizar una instancia para otra sesión.
+- `probeSession` vuelve a solicitar adaptador y dispositivo tras detectar una pérdida. Reconstruye la caché y los recursos de dibujo a partir de los datos sintéticos. Admite un reintento por dibujo. Los errores ordinarios se propagan.
+- `node --test tests/range-channel.test.mjs tests/texture-cache.test.mjs` pasó 18/18. La pérdida durante un dibujo y la pérdida repetida se simularon en Node.
+- `python -m build.stage-b` pasó en Chrome 159.0.8154.110. En /stage-b.html el Worker entregó una lectura parcial tras crecer la memoria una página. Los centinelas permanecieron intactos. Se destruyó deliberadamente el dispositivo del diagnóstico tras el tercer cuadro. El cuarto volvió a cargar la textura sin cambiar la fuente y se verificaron los cinco cuadros. No se probó una avería física ni el juego.
+- `python tools/check.py` pasó 25 pruebas Python y 211 Node. `git diff --check` sin errores.

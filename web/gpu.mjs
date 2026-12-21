@@ -76,6 +76,65 @@ async function requestDevice(gpu) {
   return adapter.requestDevice();
 }
 
+// Serial diagnostic draws only. Never replay an arbitrary application command.
+export function probeSession(gpu,bank) {
+  let current, closed = false, busy = false, generation = 0;
+  function release() {
+    const previous = current;
+    current = null;
+    previous?.cache.close();
+    previous?.device.destroy();
+  }
+  async function acquire() {
+    const device = await requestDevice(gpu);
+    if (closed) {
+      device.destroy();
+      throw Error('Sesión cerrada');
+    }
+    const state = {device,cache:new TextureCache(device,bank.memory,32),generation:++generation};
+    state.loss = device.lost.then(info => {
+      state.lost = true;
+      state.reason = info.reason;
+      state.wake?.();
+    });
+    current = state;
+    return state;
+  }
+  return {
+    close() { closed = true; release(); },
+    async simulateLoss() {
+      if (busy || !current) throw Error('Se necesita un dispositivo inactivo');
+      const state = current;
+      state.device.destroy();
+      await state.loss;
+    },
+    async draw(commands,onSubmit,render = renderProbe) {
+      if (closed || busy) throw Error('Sesión cerrada u ocupada');
+      busy = true;
+      try {
+        for (let attempt=0; attempt<2; attempt++) {
+          const state = current ?? await acquire();
+          try {
+            if (!state.lost) {
+              const interrupted = new Promise(resolve => { state.wake = resolve; });
+              const image = await Promise.race([
+                render(gpu,commands,bank,null,state.cache,onSubmit), interrupted
+              ]);
+              if (!closed && !state.lost)
+                return {image,generation:state.generation,uploads:state.cache.stats.uploads};
+            }
+          } catch (error) {
+            if (!state.lost) { release(); throw error; }
+          } finally { state.wake = null; }
+          release();
+          if (closed) throw Error('Sesión cerrada');
+          if (attempt) throw Error('Pérdida repetida de WebGPU: '+state.reason);
+        }
+      } finally { busy = false; }
+    }
+  };
+}
+
 // Draws share a device only for the lifetime of this comparison.
 export async function cachedSequence(bank, commands, gpu=globalThis.navigator?.gpu) {
   const device = await requestDevice(gpu);
