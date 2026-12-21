@@ -121,7 +121,8 @@ export function probeSession(gpu,bank) {
                 render(gpu,commands,bank,null,state.cache,onSubmit), interrupted
               ]);
               if (!closed && !state.lost)
-                return {image,generation:state.generation,uploads:state.cache.stats.uploads};
+                return {image,generation:state.generation,uploads:state.cache.stats.uploads,
+                  textureBytes:state.cache.stats.residentBytes};
             }
           } catch (error) {
             if (!state.lost) { release(); throw error; }

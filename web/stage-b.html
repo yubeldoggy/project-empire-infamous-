@@ -1,14 +1,53 @@
 <!doctype html>
 <html lang="es">
 <meta charset="utf-8">
-<title>Project Empire · Diagnóstico B</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Empire · Monitor de rendimiento</title>
 <link rel="stylesheet" href="./style.css">
+<style>
+main{max-width:960px;padding-top:28px}
+h1{font-size:clamp(2rem,5vw,3rem)}
+.toolbar,.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.toolbar{justify-content:space-between}
+a,#state,strong{color:#b2e8e4}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}
+.metrics div{background:#10151c;border-radius:8px;padding:12px}
+dd{text-align:left;font:600 1.2rem/1.6 ui-monospace,monospace}
+h2{margin:0}small,summary{color:#b6c6d8}
+canvas{width:68px;margin:0;border-radius:6px}
+#timeline{padding:0;margin:16px 0 0;list-style:none}
+li{display:grid;grid-template-columns:5em 1fr 6.8em;align-items:center;gap:8px;font:14px/2.2 monospace}
+li span{text-align:right}
+meter{width:100%;height:20px;accent-color:#86dbcf}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer}
+</style>
 <main>
-<h1>Diagnóstico de lectura y presentación</h1>
-<p>Datos sintéticos. Se comprueba el lienzo, no la pantalla física.</p>
-<button id="run">Ejecutar diagnóstico local</button>
-<canvas width="2" height="2"></canvas>
-<pre id="report" aria-live="polite"></pre>
+<header><a class="eyebrow" href="./index.html">← PROJECT EMPIRE</a>
+<h1>Monitor de rendimiento</h1>
+<p>Prueba local con datos sintéticos. Las cifras se actualizan al completar cada operación.</p>
+<div class="toolbar"><button id="run" disabled>Ejecutar diagnóstico local</button>
+<strong id="state" role="status">Listo para iniciar</strong></div></header>
+<section><h2>Lectura del Worker</h2>
+<dl class="metrics">
+<div><dt>Memoria WASM</dt><dd id="wasm">—</dd></div>
+<div><dt>Crecimiento</dt><dd id="growth">—</dd></div>
+<div><dt>Datos recibidos</dt><dd id="valid">—</dd></div>
+<div><dt>Tiempo de lectura</dt><dd id="latency">—</dd></div>
+</dl><small>Incluye mensajería, crecimiento de la memoria y copia. La memoria WASM indica capacidad.</small></section>
+<section><div class="row"><canvas width="2" height="2" aria-label="Última muestra gráfica"></canvas>
+<div><h2>Actividad WebGPU</h2><small id="progress">0 de 5 cuadros verificados</small></div></div>
+<dl class="metrics">
+<div><dt>Páginas residentes</dt><dd id="resident">—</dd></div>
+<div><dt>Texturas en caché</dt><dd id="textures">—</dd></div>
+<div><dt>Cargas del dispositivo</dt><dd id="uploads">—</dd></div>
+<div><dt>Generación WebGPU</dt><dd id="generation">—</dd></div>
+</dl>
+<h2>Tiempo por cuadro</h2>
+<small>Desde la preparación hasta la verificación del lienzo. El cuadro 4 incluye la recuperación del dispositivo.</small>
+<ol id="timeline"></ol>
+<small>Las barras se ajustan al mayor tiempo observado. Los valores finales corresponden a la última muestra antes de liberar recursos.</small></section>
+<details><summary>Registro técnico</summary><pre id="report"></pre></details>
 </main>
 <script type="module" src="./stage-b.mjs"></script>
 </html>

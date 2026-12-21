@@ -9,10 +9,36 @@ function check(ok,message) {
   if (!ok) throw Error(message);
 }
 
+const show = (id,value) => { document.getElementById(id).textContent = value; };
+const kib = bytes => (bytes/1024).toLocaleString('es')+' KiB';
+const ms = value => value.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2})+' ms';
+const timeline = document.querySelector('#timeline');
+
+function updateFrame(frame,stats) {
+  const elapsed = frame.verified-frame.produced;
+  show('resident',kib(stats.residentBytes));
+  show('textures',frame.textureBytes+' B');
+  show('uploads',frame.uploads);
+  show('generation',frame.generation);
+  show('progress',frame.id+' de 5 cuadros verificados');
+  const row = document.createElement('li');
+  const bar = document.createElement('meter');
+  const label = document.createElement('span');
+  label.textContent = ms(elapsed);
+  bar.setAttribute('aria-label','Duración del cuadro '+frame.id+' en milisegundos');
+  bar.max = Math.max(1,elapsed,timeline.querySelector('meter')?.max ?? 0);
+  bar.value = elapsed;
+  for (const previous of timeline.querySelectorAll('meter')) previous.max = bar.max;
+  row.append('#'+frame.id+' · D'+frame.generation,bar,label);
+  timeline.append(row);
+}
+
 async function workerProbe() {
   const response = await fetch('./wasm/empire.wasm');
   check(response.ok,'Falta el núcleo WASM');
   const core = await instantiateCore(await response.arrayBuffer());
+  const initial = core.memory.buffer.byteLength;
+  show('wasm',kib(initial));
   const guest = createGuestMemory(core);
   const start = guest.size-6;
   for (let i=0;i<6;i++) guest.write(start+i,1,170n);
@@ -44,13 +70,20 @@ async function workerProbe() {
     check((await pending).status === 'cancelled','No se canceló');
     check((await client.readGuest(0,1,core,start)).status === 'busy','Proveedor sin límite');
     worker.postMessage('release');
+    const started = performance.now();
     const read = client.readGuest(2,4,core,start+1);
     core.memory.grow(1);
     const result = await read;
+    const elapsed = performance.now()-started;
     check(result.status === 'ok' && result.valid === 2 &&
       guest.read(start,4) === 0xaa1213aan && guest.read(start+4,2) === 0xaaaan,
       'Escritura fuera de rango');
-    return 'Worker → WASM · cancelación, crecimiento, lectura parcial y límites verificados';
+    const capacity = core.memory.buffer.byteLength;
+    show('wasm',kib(capacity));
+    show('growth','+'+kib(capacity-initial));
+    show('valid',result.valid+' B');
+    show('latency',ms(elapsed));
+    return {worker:'ok',capacity,initial,valid:result.valid,readMs:elapsed};
   } finally {
     clearTimeout(timer);
     client.close();
@@ -96,9 +129,9 @@ async function graphics(canvas,log) {
       if (frame.id !== 4)
         inputs[pattern].forEach((argb,i)=>bank.memory.write32(bank.base+4*i,argb));
       if (frame.id === 4) await renderer.simulateLoss();
-      const {image:result,generation,uploads} = await renderer.draw(sceneFIFO(),
+      const {image:result,generation,uploads,textureBytes} = await renderer.draw(sceneFIFO(),
         ()=>{frame.submitted=performance.now();});
-      frame.generation = generation;
+      Object.assign(frame,{generation,uploads,textureBytes});
       if (frame.id === 4)
         check(generation > previousGeneration && uploads === 1,'Recuperación incompleta');
       previousGeneration = generation;
@@ -108,6 +141,7 @@ async function graphics(canvas,log) {
       const status = deliver(canvas,frame,image);
       log({...frame,status});
       check(status === 'ok','Lienzo #'+frame.id);
+      updateFrame(frame,bank.memory.stats);
       frames.push(image);
     }
     // Replay on a separate canvas. A byte comparison alone cannot detect G2.
@@ -126,12 +160,21 @@ const run = document.querySelector('#run'), report = document.querySelector('#re
 run.onclick = async () => {
   run.disabled = true;
   report.textContent = '';
+  timeline.replaceChildren();
+  document.querySelectorAll('dd').forEach(field=>{field.textContent='—';});
+  document.querySelector('canvas').width = 2;
+  show('progress','0 de 5 cuadros verificados');
+  show('state','Leyendo datos…');
   const log = item => { report.textContent += JSON.stringify(item)+'\n'; };
   try {
     log(await workerProbe());
+    show('state','Verificando WebGPU…');
     await graphics(document.querySelector('canvas'),log);
+    show('state','Diagnóstico completado');
     log('OK');
   } catch (error) {
+    show('state','Interrumpido · '+error.message);
     log({error:error.message});
   } finally { run.disabled = false; }
 };
+run.disabled = false;

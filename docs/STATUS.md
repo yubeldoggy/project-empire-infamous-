@@ -182,3 +182,10 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `node --test tests/range-channel.test.mjs tests/texture-cache.test.mjs` pasó 18/18. La pérdida durante un dibujo y la pérdida repetida se simularon en Node.
 - `python -m build.stage-b` pasó en Chrome 159.0.8154.110. En /stage-b.html el Worker entregó una lectura parcial tras crecer la memoria una página. Los centinelas permanecieron intactos. Se destruyó deliberadamente el dispositivo del diagnóstico tras el tercer cuadro. El cuarto volvió a cargar la textura sin cambiar la fuente y se verificaron los cinco cuadros. No se probó una avería física ni el juego.
 - `python tools/check.py` pasó 25 pruebas Python y 211 Node. `git diff --check` sin errores.
+
+## PE-012 · Monitor y alcance de la prueba de compatibilidad
+
+- [Revisión estática](reviews/PE-002.md) de la prueba de arranque 0.20.0 mediante zipfile y Get-FileHash sobre la copia local. Identificados puntos pendientes de despacho, sincronización, entrega de eventos y cierre. Sin compilar ni ejecutar el código de terceros.
+- Desde la portada, abrir «Monitor de rendimiento» y ejecutar dos veces. La vista se actualiza por operación. El tiempo de cuadro incluye preparación, lectura y verificación. La memoria residente corresponde a las páginas del banco virtual. Los bytes de textura son datos en caché, no el uso total de VRAM.
+- `python -m build.monitor` (comprobación local temporal, Chrome 159.0.8154.110). El primer intento pulsó antes de cargar el módulo. Se deshabilitó el botón hasta estar disponible. El segundo duplicó observaciones al conservar el observador anterior de la automatización. Tras desconectarlo, ambos anchos (1150 y 360 px) pasaron con cinco cuadros consecutivos, sin desbordamiento horizontal ni historial arrastrado. WASM creció de 192 a 256 KiB, lectura de 2 B y textura de 16 B. Se observó la segunda generación de dispositivo tras la pérdida controlada.
+- `python tools/check.py` pasó 25 pruebas Python y 211 Node. Sin instalaciones ni datos comerciales.
