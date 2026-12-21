@@ -210,3 +210,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `node --test tests/storage.test.mjs tests/virtual-memory.test.mjs` pasó 28 pruebas antes de añadir el caso de copia excesiva. `python tools/check.py` pasó 30 Python y 224 Node. Se verificaron truncado, corrupción, errores de acceso, presión de memoria y liberación de observadores.
 - `python -m build.slots` (automatización local temporal) abrió Chrome dos veces con un perfil de prueba. OPFS conservó la versión 2 y otra ranura vacía. Tras truncar la copia 2, se recuperó la versión 1. El banco gráfico alcanzó 128 KiB de 128 KiB y terminó con 0 KiB residentes sin observadores pendientes. Datos sintéticos únicamente. Pendiente conectar al runtime real.
+## PE-001 y PE-004 · Automatización previa a Linux
+
+- [Modos de construcción y comparación](UPSTREAM_INTEGRATION.md). Se revisaron CMake, la cabecera generada prevista y el veredicto del programa sintético. No se compiló ni ejecutó el upstream.
+- `python tools/build_pe001.py --help` mostró los modos independientes. `python -m unittest discover -s tests -p test_build_pe001.py` pasó 8/8 con construcción y arranque simulados. El cierre efectivo del grupo de procesos sigue pendiente de Linux.
+- `node tools/compare-ppu.mjs` registró 12 pasos del banco propio WASM. `node --test tests/compare-ppu.test.mjs` pasó 2/2 con controles de diferencias deliberadas. El adaptador C permanece sin compilar. No hay equivalencia nativa demostrada.
+- `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin instalaciones ni archivos comerciales.

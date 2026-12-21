@@ -65,3 +65,23 @@ Cuando exista un SDK activo, ejecutar `python tools/plan_emcc.py --build`. El sc
 La [opción SIMD128](https://emscripten.org/docs/porting/simd.html) habilita vectorización. Falta comprobar qué instrucciones se generan realmente. Conservar la vía escalar como referencia para SSE4.1 y probar operaciones AVX2 de 256 bits como dos vectores de 128, verificando las permutaciones entre mitades. No pasar banderas x86 al compilador web.
 
 Esta preparación evita SDL2, bibliotecas gráficas nativas, pilas ucontext y reservas mmap. Los generadores se ejecutarían en el anfitrión. Quedan pendientes la compilación con emcc, la equivalencia nativa y la selección de una función autorizada de referencia. Véase [PE-002](reviews/PE-002.md).
+## PE-001 · Modos de arranque preparados para Linux
+
+Usar una copia aislada con el ZIP fijado y sin datos del juego. Cada invocación crea su propio directorio en `build/pe001/run-*`. Elegir un solo modo según la autorización disponible. Los modos de construcción repiten la comprobación de dependencias y no reutilizan ejecutables de intentos anteriores.
+
+| Comando | Alcance |
+|---|---|
+| `python3 tools/build_pe001.py` | Verificar el ZIP y consultar dependencias sin compilar. |
+| `python3 tools/build_pe001.py --build` | Configurar y construir solo la biblioteca. |
+| `python3 tools/build_pe001.py --smoke` | Construir también ps3recomp_boot_smoke, incluido el paso de generación de archivos. No ejecutar el binario resultante. |
+| `python3 tools/build_pe001.py --boot` | Construir y ejecutar exclusivamente la prueba sintética generada en ese intento. |
+
+Se comprueba que existan el binario ejecutable, la cabecera generada, la tabla NID y el ELF con cabecera PPC64 big-endian. Esta comprobación de formato no resuelve la discrepancia de alineación documentada en PE-002. No se aplica ningún parche. La configuración tiene 300 s, cada construcción 1800 s y la prueba 60 s. El límite se aplica al grupo de procesos. Salidas 0 para éxito del modo elegido, 1 para fallo, 2 para entorno pendiente o argumentos incorrectos y 124 para tiempo agotado.
+
+Revisar `pe001.log` y, solo en modo de ejecución, `boot.log`. El arranque requiere salida 0, una línea exacta `[smoke] PASS` y ninguna marca de fallo. Los registros permanecen en la carpeta local ignorada. Construir y ejecutar código externo requiere autorización. El límite de tiempo no proporciona aislamiento.
+
+## PE-004 · Preparación de una comparación de control
+
+`node tools/compare-ppu.mjs` ejecuta únicamente el WASM propio ya incluido. La opción explícita `--native` requiere Linux, autorización para compilar y ejecutar, y un compilador C17. Compila el mismo banco de Empire en un directorio temporal y contrasta 12 pasos con el WASM existente. Ambos reciben el mismo vector de operaciones. La herramienta informa de la primera diferencia o falla si falta parte de la traza.
+
+Cada paso registra el estado, 32 GPR y CIA, LR, CTR, CR y XER en palabras big-endian de 64 bits, seguidos por los 65.536 bytes del banco de memoria. Incluye dos fallos previstos que no deben cambiar el estado. El lado WASM usa Node. La prueba no ejecuta el navegador ni compara una función levantada de PS3Recomp. Para cerrar PE-004 se necesita todavía la referencia PE-001, una función autorizada, el SDK y resultados nativos y web reproducibles.

@@ -55,7 +55,7 @@ class NativePlan(unittest.TestCase):
     @patch.object(pe, 'dependencies', return_value=[])
     def test_failed_configuration_stops_build(self, deps, source):
         with patch.object(pe.sys, 'platform', 'linux'), patch.object(pe.zipfile, 'ZipFile'), \
-                patch.object(pe.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'cmake')) as run:
+                patch.object(pe, 'limited', side_effect=subprocess.CalledProcessError(1, 'cmake')) as run:
             self.assertEqual(pe.execute(self.folder, self.folder, True, self.log), 1)
             run.assert_called_once()
             self.assertIn('-DPS3RECOMP_ATRAC_LGPL=OFF', run.call_args.args[0])
@@ -65,3 +65,36 @@ class NativePlan(unittest.TestCase):
         config, build = pe.commands(self.folder)
         self.assertIn('-DPS3RECOMP_BUILD_TESTS=OFF', config)
         self.assertEqual(build[3:], ['--target', 'ps3recomp_runtime', '--parallel', '2'])
+
+    def test_verdict_requires_one_pass_and_no_failure(self):
+        success = [b'[smoke] PASS\n']
+        self.assertTrue(pe.verdict(0, success))
+        for code, lines in [(1, success), (0, []), (0, success*2),
+                            (0, [b'[smoke] FAIL: test']+success), (0, [b'[smoke] PASSED'])]:
+            self.assertFalse(pe.verdict(code, lines))
+
+    def test_missing_or_truncated_smoke(self):
+        with self.assertRaisesRegex(ValueError, 'Artefacto'):
+            pe.check_smoke(self.folder)
+        out = self.folder / 'native'
+        (out / 'smoke').mkdir(parents=True)
+        for name in (pe.SMOKE, 'smoke/ppu_hle_nids.cpp', 'smoke/ppu_recomp.h', 'smoke/smoke.elf'):
+            (out / name).write_bytes(b'x')
+        with self.assertRaisesRegex(ValueError, 'ELF64'):
+            pe.check_smoke(self.folder)
+
+    @patch.object(pe, 'verified_source', return_value=b'fixture')
+    @patch.object(pe, 'dependencies', return_value=[])
+    def test_build_and_boot_are_separate(self, deps, source):
+        out = self.folder / 'native'
+        out.mkdir()
+        (out / 'libps3recomp_runtime.a').write_bytes(b'fixture')
+        with patch.object(pe.sys, 'platform', 'linux'), patch.object(pe.zipfile, 'ZipFile'), \
+                patch.object(pe, 'check_smoke', return_value=['fixture']), \
+                patch.object(pe, 'limited', return_value=0) as run:
+            self.assertEqual(pe.execute(self.folder,self.folder,False,self.log,smoke=True),0)
+            self.assertEqual(run.call_count,3)
+            self.assertIn(pe.SMOKE,run.call_args.args[0])
+            run.side_effect = [0,0,0,subprocess.TimeoutExpired('fixture',60)]
+            self.assertEqual(pe.execute(self.folder,self.folder,False,self.log,boot=True),124)
+            self.assertIn('Tiempo agotado en arranque',self.log.getvalue())
