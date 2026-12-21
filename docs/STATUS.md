@@ -231,3 +231,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - Ubuntu 24.04 en WSL 2. Instalación desde el repositorio oficial noble/universe con `apt-get --no-install-recommends --no-remove install emscripten`. Emscripten 3.1.6, Clang 15 y Binaryen 108. dpkg --audit sin incidencias. La instalación emitió un aviso de secuencia de escape de Python en un script de benchmark del paquete.
 - `python3 tools/build_cr_probe.py --build` ejecutado como nobody en una copia aislada sin red ni unidades Windows. [Prueba de ppu_cr_set_s64](reviews/PE-004.md) compilada desde el ZIP verificado. Resultados locales excluidos de Git en build/pe004-cr. No se modificó el WASM principal.
 - `node build/check-cr.cjs` (automatización temporal en Chrome) confirmó 1024 coincidencias entre GCC, WASM y JS y rechazó la discrepancia deliberada del caso 1. `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin arranque web completo ni datos del juego.
+## PE-004 y PE-030 · Secuencia traducida con memoria y registros
+
+- `python3 tools/build_lift_probe.py --build` en Ubuntu sin red, sin acceso a las unidades Windows y con usuario sin privilegios. GCC y Emscripten compilaron cuatro instrucciones PPU propias traducidas por PS3Recomp 0.20.0 junto con el callback de vblank del smoke. Identificador de hilo simulado.
+- `node build/check-lift.cjs` (automatización temporal de Chrome 159.0.8154.110) confirmó 40/40 casos y tres controles negativos. [Detalles, límites y reproducción](reviews/PE-004.md). Sin arranque web completo ni datos comerciales.
+- `python tools/check.py` pasó 33 pruebas Python y 226 Node. Binarios y trazas en build/pe004-lift, fuera de Git.

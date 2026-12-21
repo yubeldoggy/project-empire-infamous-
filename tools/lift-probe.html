@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · Memoria PPU</title>
+<style>
+body{background:#10151c;color:#e6edf5;font:17px/1.6 system-ui;margin:7vh auto;padding:1rem;max-width:44rem}
+small,a,strong{color:#a2e5dc}section,output{display:block;background:#17212c;padding:1.2rem;border-radius:.7rem;margin:1rem 0}
+h1{line-height:1.15}code{overflow-wrap:anywhere}output[data-state=fail]{color:#fda4af}
+</style>
+<small>PROJECT EMPIRE · PE-004</small>
+<h1>Registros y memoria PPU</h1>
+<p>Secuencia propia traducida por PS3Recomp 0.20.0</p>
+<section><code>lwz r3,0(r4) → stw r3,0(r5) → lwz r6,0(r5) → blr</code>
+<p>Se comparan 32 registros generales, cinco de control y 12 KiB de memoria por caso. La función de sincronización vertical recibe un identificador de hilo simulado.</p>
+<strong id="example"></strong></section>
+<output role="status">Comparando Ubuntu y WebAssembly…</output>
+<p>Prueba sintética sin datos del juego. <a href="./LICENSE">Licencia de PS3Recomp</a></p>
+<script type="module">
+const out=document.querySelector('output');
+const base=0x20000,size=0x3000,record=1+320+size;
+const valid=x=>Number.isSafeInteger(x)&&x>=base&&x<=base+size-4&&x%4===0;
+const read=async name=>{
+  const response=await fetch(name,{cache:'no-store'});
+  if(!response.ok)throw Error(name);
+  return response.arrayBuffer();
+};
+try{
+  const rows=JSON.parse(new TextDecoder().decode(await read('vectors.json')));
+  const native=new Uint8Array(await read('native.bin'));
+  const {instance:{exports:e}}=await WebAssembly.instantiate(await read('lift.wasm'),{});
+  e._initialize?.();
+  if(rows.length!==40||native.length!==rows.length*record)throw Error('Traza incompleta');
+  let good=0,bad=0;
+  const seen=new Set();
+  for(const [i,[src,dst,word]] of rows.entries()){
+    const check=(ok,field)=>{if(!ok)throw Error('Caso '+(i+1)+' · '+field);};
+    seen.add([src,dst,word].join('/'));
+    e.probe_reset(BigInt(src),BigInt(dst));
+    const mem=new Uint8Array(e.memory.buffer,e.probe_memory(),size);
+    const expected=new Uint8Array(size).fill(0xa5);
+    if(valid(src)){
+      new DataView(mem.buffer,mem.byteOffset,size).setUint32(src-base,word,false);
+      new DataView(expected.buffer).setUint32(src-base,word,false);
+    }
+    const allowed=valid(src)&&valid(dst);
+    const regs=Array(40).fill(0);
+    regs[4]=src;regs[5]=dst;
+    regs.splice(32,5,0x11000,0x11040,19,0x12345678,0x80000000);
+    if(allowed){
+      new DataView(expected.buffer).setUint32(dst-base,word,false);
+      regs[3]=regs[6]=regs[37]=word;
+      regs[38]=7;regs[39]=1;
+    }
+    const status=e.probe_run(),start=i*record;
+    check(status===Number(!allowed)&&native[start]===status,'estado');
+    const wasm=new DataView(e.memory.buffer,e.probe_state(),320);
+    const ref=new DataView(native.buffer,start+1,320);
+    regs.forEach((value,j)=>{
+      const actual=wasm.getBigUint64(j*8,true);
+      check(actual===BigInt(value)&&actual===ref.getBigUint64(j*8,true),'registro '+j);
+    });
+    for(let j=0;j<size;j++){
+      if(mem[j]!==expected[j]||mem[j]!==native[start+321+j])
+        throw Error('Caso '+(i+1)+' · memoria 0x'+(base+j).toString(16));
+    }
+    if(i===0)document.querySelector('#example').textContent='Primer caso · r3 = r6 = 0x'+
+      wasm.getBigUint64(24,true).toString(16).toUpperCase();
+    if(allowed)good++;else bad++;
+  }
+  if(seen.size!==40||good!==16||bad!==24)throw Error('Cobertura incompleta');
+  out.textContent='40/40 coincidencias · '+good+' ejecuciones · '+bad+' rechazos sin cambios';
+  out.dataset.state='pass';
+}catch(error){
+  out.textContent=error.message;
+  out.dataset.state='fail';
+}
+</script>
+</html>
