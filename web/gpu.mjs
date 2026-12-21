@@ -4,7 +4,7 @@ import { fifoTexture, textureBank } from './texture-memory.mjs';
 import { WIDTH, HEIGHT, TEXTURE_RGBA, VERTICES, INDICES, SHADER, rowPitch, unpackRGBA, validatePixels } from './gpu-scene.mjs';
 
 // Offscreen rendering + readback; presentation is optional and separate from validation.
-export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null, program=null, cache=null){
+export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, bank=null, program=null, cache=null, onSubmit=null){
   const code = program === null ? SHADER : compileShader(program);
   const state = commands instanceof Uint8Array ?
     (await import('./rsx-plan.mjs')).fifoPlan(commands, VERTICES.length / 5, INDICES.length) : null;
@@ -56,6 +56,7 @@ export async function renderProbe(gpu=globalThis.navigator?.gpu, commands=null, 
     pass.end();
     encoder.copyTextureToBuffer({texture:color},{buffer:readback,bytesPerRow:pitch,rowsPerImage:HEIGHT},[WIDTH,HEIGHT,1]);
     device.queue.submit([encoder.finish()]);
+    onSubmit?.();
     const validation=await device.popErrorScope();scope=false;
     if(validation){cache?.close();throw new Error(validation.message);}
     await readback.mapAsync(GPUMapMode.READ);
@@ -99,9 +100,10 @@ export async function cachedSequence(bank, commands, gpu=globalThis.navigator?.g
     device.destroy();
   }
 }
-export function presentProbe(canvas,result){
+export function presentProbe(canvas,result,onWrite=null){
   canvas.width=result.width;canvas.height=result.height;
   const ctx=canvas.getContext('2d');
   if(!ctx)throw new Error('No hay contexto 2D para visualizar la lectura');
   ctx.putImageData(new ImageData(result.pixels,result.width,result.height),0,0);
+  onWrite?.();
 }

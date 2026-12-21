@@ -166,3 +166,11 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - Ocho pruebas nuevas para [caché de bloques](STORAGE_FIXTURE.md) y [transformaciones](reviews/PE-006.md). Datos sintéticos exclusivamente.
 - Las primeras capturas de restablecimiento diferían. Con el lienzo completo visible y el encuadre final, el giro y el zoom cambiaron la imagen y el restablecimiento reprodujo la inicial en Chrome y Edge.
+
+## PE-012 · Etapa B de evaluación de interfaces
+
+- Rama local codex/etapa-b-diagnostico, base ad3ab2b. Ensayo sintético independiente del fork y del juego. No acredita el gate B de recompilación.
+- `node --test tests/range-channel.test.mjs` pasó 4/4. L1–L4 cubren fin de archivo parcial, centinelas, duplicados, sesión anterior, plazo y tamaño incorrecto. La cancelación descarta el resultado lógico. Una lectura física en curso conserva su turno hasta terminar.
+- `python -m build.stage-b` (automatización local temporal). Chrome quedó bloqueado al iniciar Crashpad en el entorno restringido. Con perfil temporal fuera de ese entorno, Chrome 159.0.8154.110 pasó. Para repetir sin automatización, ejecutar `python tools/serve.py`, abrir http://127.0.0.1:8080/stage-b.html y pulsar «Ejecutar diagnóstico local».
+- El Worker respondió durante la espera, rechazó otra lectura mientras seguía ocupado y aceptó una lectura parcial tras liberar el proveedor. G1 verificó cinco entregas A, negro, A, A, B. G2 detectó la escritura omitida y G3 los píxeles antiguos. Se muestrean cuatro puntos de la escena WebGPU en un lienzo 2×2. No se mide presentación física ni rendimiento.
+- `python tools/check.py` pasó 25 pruebas Python y 206 Node. Sin integración con WASM ni archivos comerciales.
