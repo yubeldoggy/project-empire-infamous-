@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Empire · Comparación PPU</title>
+<style>
+body{background:#10151c;color:#e6edf5;font:17px/1.6 system-ui;margin:8vh auto;padding:1rem;max-width:42rem}
+small,a{color:#a2e5dc}output{display:block;background:#17212c;padding:1rem;border-radius:.6rem}
+code{overflow-wrap:anywhere}h1{line-height:1.15}
+</style>
+<small>PROJECT EMPIRE · PE-004</small>
+<h1>Registro de condición PPU</h1>
+<p>PS3Recomp 0.20.0 · <code>ppu_cr_set_s64</code></p>
+<output role="status">Comparando resultados…</output>
+<p>Prueba sintética de una función. No ejecuta el juego.</p>
+<a href="./LICENSE">Licencia de PS3Recomp</a>
+<script type="module">
+const out=document.querySelector('output');
+try{
+  const rows=await (await fetch('./cases.json',{cache:'no-store'})).json();
+  const bytes=await (await fetch('./compare.wasm',{cache:'no-store'})).arrayBuffer();
+  const {instance:{exports:e}}=await WebAssembly.instantiate(bytes,{});
+  e._initialize?.();
+  const seen=new Set();
+  for(const [cr,xer,field,a,b,native] of rows){
+    const left=BigInt(a),right=BigInt(b);
+    const wasm=e.empire_compare(cr,xer,field,left,right)>>>0;
+    // Independent oracle: replace one hex digit rather than shifting the register.
+    const digits=cr.toString(16).padStart(8,'0').split('');
+    digits[field]=((left<right?8:left>right?4:2)+(xer>>>31)).toString(16);
+    const expected=parseInt(digits.join(''),16);
+    if(native!==expected || wasm!==expected)
+      throw Error('Caso '+(seen.size+1)+' · GCC '+native+' · WASM '+wasm+' · esperado '+expected);
+    seen.add([field,xer,a,b].join('/'));
+  }
+  if(rows.length!==1024 || seen.size!==1024) throw Error('Cobertura incompleta');
+  out.textContent=seen.size+' / 1024 coincidencias · GCC, WebAssembly y JavaScript';
+  out.dataset.state='pass';
+}catch(error){
+  out.textContent=error.message;
+  out.dataset.state='fail';
+}
+</script>
+</html>

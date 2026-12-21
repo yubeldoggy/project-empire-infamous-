@@ -226,3 +226,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `node tools/compare-ppu.mjs --wsl` compiló el banco propio en Ubuntu como nobody y lo comparó con el módulo WASM existente en Node.js. Coincidieron 12/12 pasos y 790.080 bytes. `python -m build.compare_browser` (automatización temporal) repitió la comparación incluyendo Chrome 159.0.8154.110 con el mismo resultado.
 - [Informe de comparación e inventario](reviews/PE-004.md). Revisadas 126 advertencias en 113 ubicaciones de PS3Recomp 0.20.0. Sin parches de terceros. Pendiente comparar una función upstream autorizada, no cubierta por el banco propio.
 - `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin instalaciones, reinicios ni datos comerciales.
+## PE-004 · Emscripten y primera función del contexto PPU
+
+- Ubuntu 24.04 en WSL 2. Instalación desde el repositorio oficial noble/universe con `apt-get --no-install-recommends --no-remove install emscripten`. Emscripten 3.1.6, Clang 15 y Binaryen 108. dpkg --audit sin incidencias. La instalación emitió un aviso de secuencia de escape de Python en un script de benchmark del paquete.
+- `python3 tools/build_cr_probe.py --build` ejecutado como nobody en una copia aislada sin red ni unidades Windows. [Prueba de ppu_cr_set_s64](reviews/PE-004.md) compilada desde el ZIP verificado. Resultados locales excluidos de Git en build/pe004-cr. No se modificó el WASM principal.
+- `node build/check-cr.cjs` (automatización temporal en Chrome) confirmó 1024 coincidencias entre GCC, WASM y JS y rechazó la discrepancia deliberada del caso 1. `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin arranque web completo ni datos del juego.

@@ -4,8 +4,8 @@
 | PE-001 | Codex | Reproducir ps3recomp_boot_smoke en Linux/WSL en copia separada | Comandos, versión, salida, errores reales y archivos implicados en STATUS; no tocar núcleo web | PASS en Ubuntu 24.04, 11 marcadores. [Avisos revisados](reviews/PE-004.md). |
 | PE-002 | Claude | Auditoría de portabilidad de ppu_loader.cpp, ppu_memory.h, spu_helpers.h, host_fiber y CMake | Matriz API/archivo/alternativa WASM/prueba; solo docs/reviews | Paralela a PE-001 |
 | PE-003 | Usuario + ChatGPT | Identificar edición disponible y permisos de reutilización de cada repositorio | Registro de procedencia, licencias y región; no publicar | Pendiente |
-| PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | [Control propio 12/12 en Linux, Node y Chrome](reviews/PE-004.md). Pendientes emcc y comparación de una función upstream autorizada. |
-| PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Bloqueada |
+| PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | [Función de contexto PPU 1024/1024 con GCC y Chrome](reviews/PE-004.md). Pendiente validar una función levantada del programa de arranque. |
+| PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Disponible revisión del adaptador de contexto PPU. Pendiente ruta de arranque. |
 | PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. FIFO y texturas sintéticas desde memoria virtual validados. WGSL, caché de texturas y cámara 3D sintéticos validados. Pendientes FIFO real y decodificación de shaders RSX |
 
 ## Tareas propias de infraestructura
