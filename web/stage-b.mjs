@@ -1,4 +1,5 @@
 import {rangeClient} from './range-channel.mjs';
+import {syncProbe} from './sync-probe.mjs';
 import {probeSession,presentProbe} from './gpu.mjs';
 import {sceneFIFO} from './rsx-plan.mjs';
 import {textureBank} from './texture-memory.mjs';
@@ -178,3 +179,23 @@ run.onclick = async () => {
   } finally { run.disabled = false; }
 };
 run.disabled = false;
+
+const sync = document.querySelector('#sync');
+sync.onclick = async () => {
+  sync.disabled = true;
+  show('sync-result','Comprobando aislamiento y señales…');
+  const messages = {
+    isolation:'Se necesita un contexto seguro con aislamiento de origen. Usa el servidor local del proyecto.',
+    unsupported:'El navegador necesita Workers, SharedArrayBuffer y Atomics.waitAsync.',
+    timeout:'Se agotó el plazo de 5 segundos. Puedes repetir la prueba.',
+    failed:'Falló la comunicación. Puedes repetir la prueba.'
+  };
+  try {
+    const result = await syncProbe();
+    show('sync-result',result.status === 'ok'
+      ? 'Aislamiento activo · '+result.rounds+'/2 señales verificadas · '+result.bytes+' B compartidos'
+      : messages[result.status]);
+  } catch { show('sync-result',messages.failed); }
+  finally { sync.disabled = false; }
+};
+sync.disabled = false;

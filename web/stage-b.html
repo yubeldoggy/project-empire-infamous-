@@ -47,6 +47,10 @@ summary{cursor:pointer}
 <small>Desde la preparación hasta la verificación del lienzo. El cuadro 4 incluye la recuperación del dispositivo.</small>
 <ol id="timeline"></ol>
 <small>Las barras se ajustan al mayor tiempo observado. Los valores finales corresponden a la última muestra antes de liberar recursos.</small></section>
+<section><h2>Sincronización de dos Workers</h2>
+<p>Un Worker publica datos y el otro los recibe en memoria compartida. Se prueba una señal previa y otra durante la espera.</p>
+<button id="sync" disabled>Probar sincronización</button>
+<output id="sync-result" role="status">Sin ejecutar</output></section>
 <details><summary>Registro técnico</summary><pre id="report"></pre></details>
 </main>
 <script type="module" src="./stage-b.mjs"></script>
