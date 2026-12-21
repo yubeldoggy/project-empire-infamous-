@@ -2,6 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BUTTONS,DEFAULT_KEYS,validateBindings,neutral,stick,axisByte,keyboardState,gamepadState,selectGamepad,encodePad,runInputProbe} from '../web/input-pad.mjs';
 import {createDiagnostics,capabilities} from '../web/diagnostics.mjs';
+
+test('el Worker entrega paquetes nuevos y distingue conexión, cambio y desconexión',async()=>{
+  const replies=[];
+  globalThis.self={};
+  globalThis.postMessage=(msg,transfer)=>replies.push(structuredClone(msg,{transfer}));
+  try{
+    await import('../web/input-worker.mjs');
+    for(const port of [null,0,0,1,null,1]){
+      const state=port===null?neutral():gamepadState(mock([1,0,0,0],{0:1}));
+      self.onmessage({data:{port,state}});
+      const reply=replies.at(-1);
+      assert.equal(reply.sequence,replies.length);
+      assert.deepEqual(reply.bytes,encodePad(state));
+    }
+    assert.deepEqual(replies.map(r=>r.change),['','conectado','','cambio de mando','desconectado','conectado']);
+  }finally{
+    delete globalThis.self;
+    delete globalThis.postMessage;
+  }
+});
 const mock=(axes=[0,0,0,0],pressed={})=>({mapping:'standard',connected:true,axes,buttons:Array.from({length:17},(_,i)=>({value:pressed[i]??0,pressed:(pressed[i]??0)>=.5}))});
 test('all 16 button bits are unique and exhaustive',()=>{assert.equal(new Set(Object.values(BUTTONS)).size,16);assert.equal(Object.values(BUTTONS).reduce((a,b)=>a|b,0),65535);});
 test('axis boundaries and invalid input',()=>{assert.deepEqual([-2,-1,0,1,2,NaN,Infinity].map(axisByte),[0,0,128,255,255,128,128]);});

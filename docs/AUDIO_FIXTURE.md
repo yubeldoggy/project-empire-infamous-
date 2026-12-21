@@ -27,3 +27,8 @@ En Linux/WSL con Clang y ZIP original de confianza: `python tools/audio_upstream
 | PE-012 | Usuario/Codex | Abrir Chrome/Edge, pulsar prueba offline y comprobar 4.096/4.096 muestras; reproducir tono a volumen cómodo, exportar JSON. Registrar fallos y versión del navegador. |
 
 No se verificó el navegador en esta iteración; bloqueo loopback documentado en versiones anteriores. No se implementó AudioWorklet, audio continuo, mezcla de 8 canales, APIs cellAudio/HLE, decodificación de formatos del juego ni sincronización A/V. No se ejecutó inFAMOUS. Los pendientes no se marcan aprobados. Prioridad global: reproducir smoke upstream y cerrar M0/M1.
+## PE-018 · Transporte experimental posterior
+
+En la portada, «Probar audio compartido» inicia un segundo de tono sintético estéreo a 48 kHz. Requiere aislamiento de origen y AudioWorklet. Se puede ajustar el volumen de la prueba y elegir 1024, 2048 o 4096 cuadros de cola. Su duración inicial no mide la latencia física del dispositivo.
+
+El Worker publica bloques de 256 cuadros en un búfer circular compartido y espera espacio mediante Atomics. AudioWorklet lee sin esperar, rellena faltantes con silencio y avisa al productor. Los contadores son para un clip finito. Se liberan los recursos al terminar o vencer el plazo. No se integró cellAudio ni se verificó sincronización audiovisual.

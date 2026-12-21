@@ -36,14 +36,14 @@
 | ID | Responsable | Tarea | Estado |
 |---|---|---|---|
 | PE-017 | ChatGPT | Fixture PCM, prueba offline y baseline de audio_pace | Hecho; navegador pendiente |
-| PE-018 | Codex | Integrar transporte y backend AudioWorklet desde cellAudio | Pendiente PE-001/002/003 |
+| PE-018 | Codex | Integrar transporte y backend AudioWorklet desde cellAudio | Transporte sintético Worker → AudioWorklet probado. Pendiente cellAudio y PE-001/002/003. |
 | PE-019 | Claude | Auditar audio, reloj, remuestreo y concurrencia | Pendiente; solo revisión |
 
 ## Controles (0.0.11)
 | ID | Responsable | Tarea | Estado |
 |---|---|---|---|
 | PE-020 | ChatGPT | Fixture de entrada, paquete BE y comprobación de cabecera cellPad | Hecho; navegador pendiente |
-| PE-021 | Codex | Transporte Worker y adaptación cellPad real; validar puertos, eventos y modos | Pendiente PE-001/002/003; ver INPUT_FIXTURE.md |
+| PE-021 | Codex | Transporte Worker y adaptación cellPad real; validar puertos, eventos y modos | Transporte de estados probado con teclado automatizado y mando simulado. Pendientes mando físico, cellPad y PE-001/002/003. Ver INPUT_FIXTURE.md. |
 | PE-022 | Claude | Revisar semántica, privacidad, foco, latencia y remapeo | Pendiente, solo revisión |
 
 ## Protocolo de entrega

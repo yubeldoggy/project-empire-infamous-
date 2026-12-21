@@ -19,3 +19,8 @@ Revisados `libs/input/cellPad.h` y `libs/input/cellPad.c` (funciones `pad_poll_k
 
 ## Handoff
 Codex PE-021: implementar transporte main/Worker y adaptador real cellPad conforme al baseline regional; validar memoria guest, big-endian, puertos, `len=0`, modos y eventos; probar mando/teclado reales. No simular éxito cuando la API no está implementada. Claude PE-022: revisar semántica y privacidad, deadzones, scheduling, pérdida de foco, latencia, snapshots vs eventos y remapeo. Mantener interfaz de diagnóstico separada y no duplicar HLE upstream.
+## PE-021 · Transporte experimental posterior
+
+«Activar captura» abre un Worker por sesión. La página envía únicamente el estado normalizado y el índice del mando estándar seleccionado. El Worker devuelve un paquete de 132 bytes, secuencia y transición de conexión. Solo se permite una petición pendiente. Son instantáneas y pueden omitir pulsaciones breves entre muestras. El modo local se indica si falla el Worker o no responde en dos segundos.
+
+Escape o pérdida de foco cierra la sesión y restablece el estado visible. El transporte no implementa cellPad, memoria invitada, puertos múltiples simultáneos ni los modos del runtime.

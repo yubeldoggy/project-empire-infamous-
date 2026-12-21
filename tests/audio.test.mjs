@@ -1,8 +1,33 @@
 import test from 'node:test';
+import {audioBuffer,SharedStereo} from '../web/audio-shared.mjs';
 import assert from 'node:assert/strict';
 import {StereoRing,decodeGuestStereo,resampleStereo,gainStereo,makeTone,frameTimeUs} from '../web/audio-pcm.mjs';
 import {prepareAudioFixture,runAudioProbe} from '../web/audio-fixture.mjs';
 import {createDiagnostics,capabilities} from '../web/diagnostics.mjs';
+
+test('PCM compartido conserva ambos canales al envolver y rechaza el exceso',()=>{
+  const buffer=audioBuffer(3), tx=new SharedStereo(buffer), rx=new SharedStereo(buffer);
+  assert.ok(tx.push(Float32Array.of(1,-1,2,-2)));
+  assert.equal(tx.push(Float32Array.of(7,7,8,8)),false);
+  assert.equal(rx.pull(new Float32Array(1),new Float32Array(1),4),1);
+  assert.ok(tx.push(Float32Array.of(3,-3,4,-4)));
+  const left=new Float32Array(4),right=new Float32Array(4);
+  assert.equal(rx.pull(left,right,3),3);
+  assert.deepEqual([...left],[2,3,4,0]);
+  assert.deepEqual([...right],[-2,-3,-4,0]);
+  assert.deepEqual(rx.stats(),{frames:4,missing:0,stalls:0});
+});
+
+test('un retraso inserta silencio y reanuda sin descartar muestras',()=>{
+  const ring=new SharedStereo(audioBuffer(2));
+  const l=Float32Array.of(1,1),r=Float32Array.of(1,1);
+  assert.equal(ring.pull(l,r,2),0);
+  assert.deepEqual([...l,...r],[0,0,0,0]);
+  ring.push(Float32Array.of(0.25,-0.25));
+  assert.equal(ring.pull(l,r,1),1);
+  assert.deepEqual([...l,...r],[0.25,0,-0.25,0]);
+  assert.deepEqual(ring.stats(),{frames:1,missing:2,stalls:1});
+});
 const f=(...v)=>Float32Array.from(v);
 test('BE float32 stereo and byte offset',()=>{const bytes=new Uint8Array(20),view=new DataView(bytes.buffer);[0.5,-0.25,1,-1].forEach((x,i)=>view.setFloat32(4+i*4,x,false));assert.deepEqual(decodeGuestStereo(bytes.subarray(4)),f(.5,-.25,1,-1));});
 test('reject malformed and nonfinite guest data',()=>{assert.throws(()=>decodeGuestStereo(new Uint8Array(7)));const a=new Uint8Array(8);new DataView(a.buffer).setFloat32(0,Infinity,false);assert.throws(()=>decodeGuestStereo(a));});

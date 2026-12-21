@@ -201,3 +201,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python tools/build_pe001.py` en Windows con Python 3.12.10 verificó el ZIP 0.20.0 y devolvió 2 por falta de entorno Linux en este proceso. El registro quedó excluido de Git. No se extrajeron fuentes ni se ejecutó CMake.
 - [Auditoría preventiva y procedimiento](reviews/SEGURIDAD.md). La opción explícita `--build` reserva una carpeta por intento. Solo está prevista la biblioteca estática. Quedan pendientes la comprobación en Linux, la compilación y posteriormente la prueba de arranque.
 - `python -m unittest discover -s tests -p test_build_pe001.py` pasó 5/5 con dependencias y fallos simulados. `python tools/check.py` pasó 30 pruebas Python y 214 Node. `git diff --check` sin errores.
+## PE-018 y PE-021 · Transporte de audio y controles
+
+- `node --test tests/audio.test.mjs tests/input.test.mjs` pasó 34 pruebas antes de añadir la de transiciones del Worker. La suite final `python tools/check.py` pasó 30 pruebas Python y 217 Node.
+- `python -m build.media_probe` con automatización local temporal en Chrome 159.0.8154.110. Con recarga por temporizador se observaron siete bloques con faltantes (18,67 ms) en la cola de 2048 cuadros. Con notificación atómica pasaron cuatro ejecuciones de 48.000 cuadros (2048, 4096, 1024 y 2048 de capacidad), sin faltantes. El volumen de la prueba fue cero. No se comprobó la salida audible ni la latencia física.
+- Se verificaron Cross con teclado automatizado, eje izquierdo, desconexión y reconexión de un mando simulado y estado neutro al abandonar la zona. Pendientes el mando físico y la conexión a cellPad y cellAudio. Sin archivos del juego.
