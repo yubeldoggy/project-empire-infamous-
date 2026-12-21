@@ -2,6 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VirtualMemory, PAGE } from '../web/virtual-memory.mjs';
 
+test('recupera una página de ceros sin invalidar permisos ni observadores',()=>{
+  const m=new VirtualMemory(PAGE);
+  m.map(PAGE,2*PAGE);
+  m.write32(PAGE,0);
+  m.protect(PAGE,'r');
+  const watch=m.watch(PAGE,4);
+  m.write32(2*PAGE,123);
+  assert.equal(m.read32(PAGE),0);
+  assert.equal(m.read32(2*PAGE),123);
+  assert.equal(watch.dirty,false);
+  assert.throws(()=>m.write32(PAGE,1),/permission/);
+  assert.equal(m.usage.peakBytes,PAGE);
+  assert.equal(m.usage.reclaimedBytes,PAGE);
+});
+test('no recupera destinos ni páginas con datos al fallar una escritura',()=>{
+  const m=new VirtualMemory(2*PAGE);
+  m.map(PAGE,3*PAGE);
+  m.write32(PAGE,23);
+  m.write32(2*PAGE,0);
+  assert.throws(()=>m.write32(3*PAGE-2,0xffffffff),/budget/);
+  assert.equal(m.read32(PAGE),23);
+  assert.equal(m.read32(3*PAGE-2),0);
+  assert.equal(m.usage.budgetFailures,1);
+  assert.equal(m.usage.reclaimedBytes,0);
+});
+test('el cierre detecta observadores pendientes y libera todos los mapas',()=>{
+  const m=new VirtualMemory();
+  m.map(PAGE,3*PAGE);
+  m.write32(PAGE,1);
+  const watch=m.watch(PAGE,2*PAGE);
+  const {before,after}=m.releaseAll();
+  assert.equal(before.watchedPages,2);
+  assert.ok(watch.dirty);
+  assert.equal(after.watchedPages+after.residentBytes+after.mappedBytes,0);
+  assert.equal(m.releaseAll().before.mappedBytes,0);
+});
+
 test('mapping and reading use no backing pages', () => {
   const m = new VirtualMemory();
   m.map(PAGE, 2 * PAGE);

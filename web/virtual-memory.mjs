@@ -20,6 +20,9 @@ function permissions(mode) {
 export class VirtualMemory {
   #pages = new Map();
   #resident = 0;
+  #peak = 0;
+  #reclaimed = 0;
+  #failures = 0;
   #budget;
   #watches = new Map();
 
@@ -32,6 +35,35 @@ export class VirtualMemory {
   get stats() {
     return { mappedBytes: this.#pages.size * PAGE, residentBytes: this.#resident,
       budgetBytes: this.#budget };
+  }
+
+  get usage() {
+    return {...this.stats,peakBytes:this.#peak,reclaimedBytes:this.#reclaimed,
+      budgetFailures:this.#failures,watchedPages:this.#watches.size};
+  }
+
+  // Zero-backed pages read identically without backing storage. Keep mappings,
+  // permissions and watches intact. Never evict a destination of the pending write.
+  #reclaim(required, chunks) {
+    const excluded = new Set(chunks.map(c=>c.page));
+    const candidates = [];
+    for (const page of this.#pages.values()) {
+      if (!page.bytes || excluded.has(page) || page.bytes.some(Boolean)) continue;
+      candidates.push(page);
+      if (candidates.length*PAGE >= required) break;
+    }
+    if (candidates.length*PAGE < required) return false;
+    for (const page of candidates) page.bytes = null;
+    this.#resident -= candidates.length*PAGE;
+    this.#reclaimed += candidates.length*PAGE;
+    return true;
+  }
+
+  // Only the owner of a completed session may discard all mappings.
+  releaseAll() {
+    const before = this.usage;
+    for (const n of this.#pages.keys()) this.unmap(n*PAGE);
+    return {before,after:this.usage};
   }
 
   map(address, size, mode = 'rw', owner = 'user') {
@@ -175,11 +207,16 @@ export class VirtualMemory {
     if (!(data instanceof Uint8Array)) throw new TypeError('expected Uint8Array');
     const chunks = this.#chunks(address, data.length, 'w');
     const missing = chunks.filter(c => !c.page.bytes);
-    if (this.#resident + missing.length * PAGE > this.#budget) throw new RangeError('budget exceeded');
+    const excess = this.#resident + missing.length * PAGE - this.#budget;
+    if (excess>0 && !this.#reclaim(excess,chunks)) {
+      this.#failures++;
+      throw new RangeError('budget exceeded');
+    }
     // Stage every allocation before changing any page.
     const buffers = missing.map(() => new Uint8Array(PAGE));
     missing.forEach(({ page }, i) => { page.bytes = buffers[i]; });
     this.#resident += buffers.length * PAGE;
+    this.#peak = Math.max(this.#peak,this.#resident);
     for (const { page, offset, pos, length } of chunks) {
       page.bytes.set(data.subarray(pos, pos + length), offset);
     }

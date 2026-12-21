@@ -5,6 +5,8 @@ import {sceneFIFO} from './rsx-plan.mjs';
 import {textureBank} from './texture-memory.mjs';
 import {instantiateCore} from './wasm-core.mjs';
 import {createGuestMemory} from './memory.mjs';
+import {history as slotHistory} from './save-history.mjs';
+import {openSaveStore} from './save-store.mjs';
 
 function check(ok,message) {
   if (!ok) throw Error(message);
@@ -142,7 +144,8 @@ async function graphics(canvas,log) {
       const status = deliver(canvas,frame,image);
       log({...frame,status});
       check(status === 'ok','Lienzo #'+frame.id);
-      updateFrame(frame,bank.memory.stats);
+      updateFrame(frame,bank.memory.usage);
+      show('peak',kib(bank.memory.usage.peakBytes)+' / '+kib(bank.memory.stats.budgetBytes));
       frames.push(image);
     }
     // Replay on a separate canvas. A byte comparison alone cannot detect G2.
@@ -152,14 +155,55 @@ async function graphics(canvas,log) {
     const G3 = deliver(control,{pattern:'black'},frames[0]);
     log({G1:frames.length,G2,G3});
     check(G2 === 'missing-write' && G3 === 'stale-pixels','Control negativo');
+    return bank.memory.usage.peakBytes;
   } finally {
     renderer.close();
+    const {before,after}=bank.memory.releaseAll();
+    show('reclaimed',kib(after.reclaimedBytes));
+    show('failures',after.budgetFailures);
+    show('remaining',kib(after.residentBytes));
+    const clean=!(before.watchedPages || after.mappedBytes || after.residentBytes || after.watchedPages);
+    show('cleanup',clean?'Cierre verificado · sin páginas ni observadores pendientes':
+      'Revisar el cierre · se detectaron recursos pendientes');
+    log({before,after});
+    check(clean,'Recursos pendientes al cerrar');
   }
 }
+
+const save=document.querySelector('#save'), load=document.querySelector('#load');
+const slot=document.querySelector('#slot');
+let summary=null;
+slot.onchange=()=>show('saved','Ranura '+slot.value+' seleccionada');
+async function useSlot(writing) {
+  const name='monitor-'+slot.value;
+  const payload=writing ? new TextEncoder().encode(JSON.stringify(summary)) : undefined;
+  load.disabled=save.disabled=slot.disabled=true;
+  try {
+    check(navigator.locks && crypto.subtle,'El guardado requiere un contexto seguro con Web Locks');
+    await navigator.locks.request(name,async()=>{
+      const store=await openSaveStore();
+      try {
+        const record=await slotHistory(store,name,payload);
+        if(!record) return show('saved','Ranura vacía');
+        const {date,peak,readMs,frames}=JSON.parse(new TextDecoder().decode(record.data));
+        const action=writing?'Guardado':record.recovered?'Recuperado desde respaldo':'Recuperado';
+        show('saved',action+' · '+store.kind+' · versión '+record.version+' · '+
+          new Date(date).toLocaleString('es')+' · lectura '+ms(readMs)+' · pico '+kib(peak)+
+          ' · '+frames+' cuadros verificados');
+      } finally { store.close(); }
+    });
+  } catch(error) { show('saved','Operación fallida · '+error.message); }
+  finally { load.disabled=slot.disabled=false; save.disabled=!summary; }
+}
+save.onclick=()=>useSlot(true);
+load.onclick=()=>useSlot(false);
 
 const run = document.querySelector('#run'), report = document.querySelector('#report');
 run.onclick = async () => {
   run.disabled = true;
+  summary=null;
+  save.disabled=true;
+  show('cleanup','Comprobación pendiente');
   report.textContent = '';
   timeline.replaceChildren();
   document.querySelectorAll('dd').forEach(field=>{field.textContent='—';});
@@ -168,9 +212,12 @@ run.onclick = async () => {
   show('state','Leyendo datos…');
   const log = item => { report.textContent += JSON.stringify(item)+'\n'; };
   try {
-    log(await workerProbe());
+    const worker=await workerProbe();
+    log(worker);
     show('state','Verificando WebGPU…');
-    await graphics(document.querySelector('canvas'),log);
+    const peak=await graphics(document.querySelector('canvas'),log);
+    summary={date:Date.now(),peak,readMs:worker.readMs,frames:timeline.childElementCount};
+    save.disabled=slot.disabled;
     show('state','Diagnóstico completado');
     log('OK');
   } catch (error) {

@@ -47,6 +47,21 @@ summary{cursor:pointer}
 <small>Desde la preparación hasta la verificación del lienzo. El cuadro 4 incluye la recuperación del dispositivo.</small>
 <ol id="timeline"></ol>
 <small>Las barras se ajustan al mayor tiempo observado. Los valores finales corresponden a la última muestra antes de liberar recursos.</small></section>
+<section><h2>Memoria virtual del banco gráfico</h2>
+<dl class="metrics">
+<div><dt>Pico / límite</dt><dd id="peak">—</dd></div>
+<div><dt>Recuperada por falta de espacio</dt><dd id="reclaimed">—</dd></div>
+<div><dt>Escrituras rechazadas</dt><dd id="failures">—</dd></div>
+<div><dt>Residente al cerrar</dt><dd id="remaining">—</dd></div>
+</dl><small id="cleanup">Se comprobarán las páginas y los observadores al cerrar.</small></section>
+<section><h2>Informes guardados</h2>
+<p>Guarda un resumen del último diagnóstico completo en este navegador. Cada ranura conserva hasta dos versiones.</p>
+<div class="row">
+<label>Ranura <select id="slot"><option>1</option><option>2</option><option>3</option></select></label>
+<button id="save" disabled>Guardar resumen</button>
+<button id="load">Recuperar resumen</button>
+</div>
+<output id="saved" role="status">Ejecuta el diagnóstico para guardar o recupera un informe anterior.</output></section>
 <section><h2>Sincronización de dos Workers</h2>
 <p>Un Worker publica datos y el otro los recibe en memoria compartida. Se prueba una señal previa y otra durante la espera.</p>
 <button id="sync" disabled>Probar sincronización</button>

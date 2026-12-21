@@ -127,6 +127,7 @@
   "web/range-probe-worker.mjs",
   "web/rsx-plan.mjs",
   "web/runtime.mjs",
+  "web/save-history.mjs",
   "web/save-store.mjs",
   "web/scheduler-fixture.mjs",
   "web/service-fixture.mjs",

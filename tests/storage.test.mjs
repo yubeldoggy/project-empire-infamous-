@@ -2,6 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canonicalPath,ReadOnlyVFS,MAX_READ} from '../web/vfs.mjs';
 import {SaveStore,slotName,openSaveStore,MAX_SAVE} from '../web/save-store.mjs';
+import {history} from '../web/save-history.mjs';
+
+function memorySlots(){
+  const files=new Map();
+  const store=new SaveStore({get:key=>files.get(key)??null,put:(key,value)=>files.set(key,value)});
+  return {files,store};
+}
+test('las ranuras alternan dos versiones sin mezclar sus datos',async()=>{
+  const {files,store}=memorySlots();
+  assert.equal(await history(store,'one'),null);
+  for(const n of [1,2,3]) await history(store,'one',Uint8Array.of(n));
+  await history(store,'two',Uint8Array.of(4));
+  assert.equal(files.size,3);
+  const first=await history(store,'one');
+  assert.equal(first.version,3);
+  assert.equal(first.data[0],3);
+  assert.equal((await history(store,'two')).data[0],4);
+});
+test('una escritura truncada no destruye la última versión válida',async()=>{
+  const {files,store}=memorySlots();
+  await history(store,'one',Uint8Array.of(7));
+  await history(store,'one',Uint8Array.of(8));
+  store.backend.put=(key,value)=>files.set(key,value.slice(0,12));
+  await assert.rejects(history(store,'one',Uint8Array.of(9)),/verificar/);
+  const recovered=await history(store,'one');
+  assert.equal(recovered.recovered,true);
+  assert.equal(recovered.data[0],8);
+});
+test('se detecta corrupción tanto en la generación como en los datos',async()=>{
+  const {files,store}=memorySlots();
+  const a=await history(store,'one',Uint8Array.of(7));
+  const b=await history(store,'one',Uint8Array.of(8));
+  files.get(b.key)[32]^=1;
+  assert.equal((await history(store,'one')).version,1);
+  files.get(a.key)[36]^=1;
+  await assert.rejects(history(store,'one'),/ninguna copia/);
+});
+test('una copia excesiva permite recuperar la otra sin ocultar errores de acceso',async()=>{
+  const {files,store}=memorySlots();
+  await history(store,'one',Uint8Array.of(7));
+  const b=await history(store,'one',Uint8Array.of(8));
+  files.set(b.key,new Uint8Array(MAX_SAVE+1));
+  assert.equal((await history(store,'one')).data[0],7);
+  store.backend.get=()=>{throw Error('access denied');};
+  await assert.rejects(history(store,'one'),/access denied/);
+});
 const bytes = new Uint8Array([1,2,3,4]);
 const fixture=()=>new ReadOnlyVFS([{path:'PS3_GAME/data.bin',blob:new Blob([bytes])}]);
 test('canonical paths are case sensitive and reject traversal, drive and control characters',()=>{

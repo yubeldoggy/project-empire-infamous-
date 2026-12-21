@@ -102,3 +102,8 @@ La muestra usa demoMath y el identificador ficticio 0xf0000001. La función suma
 La llamada memory.watch(dirección, longitud) valida la lectura y registra el intervalo en cada página que atraviesa. La propiedad dirty empieza en false. Se activa después de una escritura que intersecta el intervalo, incluso si repite el mismo valor. Una escritura rechazada deja intactos los observadores. Sellar, cambiar permisos o liberar una página invalida todos sus intervalos observados.
 
 Cada observador se retira de todas sus páginas en la primera invalidación. Si se descarta antes, el consumidor debe llamar a release(). No hay un historial acumulativo ni un indicador global que un consumidor pueda borrar para los demás. Tras releer se crea un observador nuevo. El modelo sigue siendo de un solo hilo y requiere que las escrituras pasen por VirtualMemory.
+## PE-030 · Presupuesto y cierre del banco gráfico
+
+Al superar el presupuesto de páginas residentes, la escritura busca páginas que solo contienen ceros y que no formen parte de su destino. Si bastan, se descarta el almacenamiento de esas páginas y se conservan permisos, mapas y observadores. Las lecturas posteriores siguen devolviendo ceros. Si no bastan, se rechaza la escritura sin tocar datos. El recorrido es síncrono y puede ser costoso para bancos grandes.
+
+El dueño del banco llama a releaseAll al terminar. El monitor registra pico, bytes recuperados, rechazos y residuos del banco tras liberar los recursos gráficos. Comprueba también si quedaban observadores antes de desmontar los mapas. No mide el heap completo del navegador, VRAM ni la memoria física del equipo. El presupuesto protege este banco y no garantiza recuperación ante agotamiento general del sistema.

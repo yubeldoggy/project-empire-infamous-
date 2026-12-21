@@ -50,3 +50,8 @@ openArchive(vfs, path, {cacheBytes}) conserva bloques zlib ya descomprimidos por
 El límite se aplica a los datos retenidos. Índice, resultados y descompresiones en curso consumen memoria adicional. Al llenarse, se descarta el bloque usado menos recientemente. Los fallos no se guardan. clearCache() descarta los bloques sin cancelar lecturas activas e impide que una descompresión anterior repueble la caché. cacheStats muestra contadores acumulados y ocupación actual.
 
 La prueba sintética de tests/cache-camera.test.mjs solicita los bloques 0, 1, 0, 1, 0, 2, 0, 2. Sin retención hay ocho lecturas de datos y con 128 KiB hay tres, cinco aciertos y una expulsión. Se excluyen las lecturas de cabeceras. El resultado no estima tiempos del juego.
+## PE-033 · Historial local del monitor
+
+Desde el monitor, ejecutar un diagnóstico completo, elegir una de las tres ranuras y pulsar «Guardar resumen». Para recuperarlo, abrir el mismo origen (protocolo, host y puerto) con el mismo perfil y pulsar «Recuperar resumen». Solo se guardan fecha, pico de memoria, tiempo de lectura y recuento de cuadros. No son partidas.
+
+Cada ranura alterna dos registros con generación y SHA-256. Se verifica el contenido al leer y después de escribir. Un bloqueo Web Locks serializa las operaciones de la interfaz por ranura. Si una copia está dañada se ofrece la válida. Los fallos de acceso se propagan sin cambiar de almacén. El resumen de integridad detecta daños accidentales y no autentica al autor. Ambas copias comparten origen y pueden perderse al borrar datos del navegador. El usuario no necesita seleccionar archivos.
