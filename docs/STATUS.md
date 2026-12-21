@@ -94,7 +94,7 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 ## PE-001 · Preparación del runtime nativo y SDL2
 - Fuentes en build/pe001/ps3recomp-master.zip desde https://codeload.github.com/sp00nznet/ps3recomp/zip/refs/heads/master . SHA-256 idéntico a docs/source-lock.json. CMakeLists.txt confirma 0.20.0, biblioteca ps3recomp_runtime y SDL2 para cellPad y cellAudio fuera de Windows.
 - Windows: wsl.exe --list --verbose informa que WSL no está instalado. CMake no está en PATH. python tools/build_pe001.py valida el hash y sale con código 1 por falta de Linux. Sin compilación ni detección efectiva de SDL2.
-- En Ubuntu 24.04 con autorización, ejecutar sudo apt-get update y sudo apt-get install build-essential cmake pkg-config libsdl2-dev python3 . Desde Project-Empire ejecutar python3 tools/build_pe001.py . Verificar versión SDL2, detección por CMake y salida 0. ATRAC LGPL desactivado. La ejecución de ps3recomp_boot_smoke queda para la tercera tarea.
+- El procedimiento actualizado está en [la revisión de compilación](reviews/SEGURIDAD.md). El modo predeterminado ahora solo diagnostica. La compilación requiere autorización y la opción --build.
 
 ## Revisión estática de PS3Recomp 0.20.0
 
@@ -107,7 +107,7 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - [Inventario de licencias](reviews/PE-003.md) revisado para PS3Recomp 0.20.0. Edición y permisos de los ports pendientes. Sin cambio de licencia.
 - [Parche experimental](reviews/elf-smoke-alignment.patch) para el generador sintético. Conserva la alineación de 64 KiB y mueve los datos del archivo a 0x10000 y 0x20000. La plantilla TLS sigue a los datos con su desplazamiento relativo original. El archivo crece 122.880 bytes y la memoria estimada de los dos segmentos continúa en 16 KiB.
 - La [regla de congruencia ELF](https://gabi.xinuos.com/elf/07-pheader.html) se comprobó en tests/test_inspect_elf.py con marcadores sintéticos. Se rechazó cada segmento incongruente por separado. También pasó el control alternativo de 4 KiB. Se verificaron destinos, permisos, contenido, relleno, entrada y TLS a nivel de metadatos y bytes.
-- `git apply --check --directory=build/pe001/ps3recomp-master docs/reviews/elf-smoke-alignment.patch` pasó sin aplicar cambios. La extracción en tools/build_pe001.py reemplaza los archivos de origen. Para una prueba futura usar otra copia después de extraer y comparar contra el original sin parchear.
+- `git apply --check --directory=build/pe001/ps3recomp-master docs/reviews/elf-smoke-alignment.patch` pasó sin aplicar cambios. La versión anterior del script reemplazaba los archivos de origen al extraer. Para una prueba futura usar otra copia después de extraer y comparar contra el original sin parchear.
 - `python -m unittest discover -s tests -p test_inspect_elf.py` pasó 13 pruebas. `python tools/check.py` pasó 23 de Python y 113 de Node. No se ejecutaron el generador externo ni la prueba de arranque.
 
 ## PE-012 y PE-030
@@ -196,3 +196,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - Desde el monitor, pulsar «Probar sincronización». Dos Workers independientes usan 16 bytes compartidos y Atomics.waitAsync. Se comprueban publicación anterior a la espera y notificación posterior. Cada intento tiene memoria nueva y termina ambos Workers. No se comparte la memoria del núcleo WASM ni se implementan reservas PPU o servicios LV2.
 - `node --test tests/sync-probe.test.mjs` pasó 3/3. `python tools/check.py` pasó 25 pruebas Python y 214 Node.
 - `python -m build.sync` (automatización local temporal, Chrome 159.0.8154.110). La primera simulación omitió cabeceras de aislamiento del Worker y provocó un error de comunicación. Con las cabeceras del servidor, el Worker simulado sin respuesta agotó el plazo de 5 s y la página registró 56 pulsos de temporizador durante la prueba. Al reintentar con los módulos reales pasaron 2/2 señales. Una respuesta de prueba sin COEP mostró el aviso de aislamiento. No se cambió la configuración del servidor.
+## PE-001 · Preparación del diagnóstico y la compilación
+
+- `python tools/build_pe001.py` en Windows con Python 3.12.10 verificó el ZIP 0.20.0 y devolvió 2 por falta de entorno Linux en este proceso. El registro quedó excluido de Git. No se extrajeron fuentes ni se ejecutó CMake.
+- [Auditoría preventiva y procedimiento](reviews/SEGURIDAD.md). La opción explícita `--build` reserva una carpeta por intento. Solo está prevista la biblioteca estática. Quedan pendientes la comprobación en Linux, la compilación y posteriormente la prueba de arranque.
+- `python -m unittest discover -s tests -p test_build_pe001.py` pasó 5/5 con dependencias y fallos simulados. `python tools/check.py` pasó 30 pruebas Python y 214 Node. `git diff --check` sin errores.
