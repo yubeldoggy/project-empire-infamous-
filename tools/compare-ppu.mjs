@@ -16,7 +16,8 @@ const steps=[
   ['addi',7,0,0,-1],['std',7,0,0,520],['cmpd',2,7,6,0],
   ['lwz',8,0,0,513],['addi',9,0,0,32768]
 ];
-const vector=steps.map(([op,...args])=>[OPS[op],...args]);
+export const vector=steps.map(([op,...args])=>[OPS[op],...args]);
+const input=vector.map(a=>a.join(' ')).join('\n')+'\n';
 
 export async function wasmTrace(){
   const e=await instantiateCore(await readFile(join(root,'web/wasm/empire.wasm')));
@@ -62,17 +63,32 @@ async function nativeTrace(){
   try{
     execFileSync('cc',['-std=c17','-O2','src/core/empire.c','src/ppu/fixture.c',
       'src/platform/ppu_snapshot.c','-o',exe],{cwd:root,timeout:60000});
-    return execFileSync(exe,[],{cwd:folder,input:vector.map(a=>a.join(' ')).join('\n')+'\n',
+    return execFileSync(exe,[],{cwd:folder,input,
       timeout:10000,maxBuffer:size*steps.length+1});
   }finally{
     await rm(folder,{recursive:true,force:true});
   }
 }
 
+// Keep the Linux executable in a private temporary directory. Transfer raw bytes.
+export function wslTrace(){
+  const script=`import subprocess, tempfile, sys
+with tempfile.TemporaryDirectory(prefix="empire-ppu-") as folder:
+    exe = folder + "/snapshot"
+    subprocess.run(["/usr/bin/cc", "-std=c17", "-O2", "src/core/empire.c",
+                    "src/ppu/fixture.c", "src/platform/ppu_snapshot.c", "-o", exe],
+                   check=True, timeout=60, stdout=sys.stderr)
+    subprocess.run([exe], cwd=folder, check=True, timeout=10)
+`;
+  return execFileSync('wsl.exe',['-d','Ubuntu-24.04','-u','nobody','--exec',
+    '/usr/bin/python3','-I','-c',script],{cwd:root,input,timeout:90000,maxBuffer:size*steps.length+1});
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const args=process.argv.slice(2);
-  if(args.length>1 || (args.length && args[0]!=='--native')) throw Error('Opción no válida');
+  if(args.length>1 || (args.length && !['--native','--wsl'].includes(args[0]))) throw Error('Opción no válida');
   const wasm=await wasmTrace();
-  if(args.length) console.log(compare(await nativeTrace(),wasm),'pasos coincidentes del banco propio');
+  if(args.length) console.log(compare(args[0]==='--wsl'?wslTrace():await nativeTrace(),wasm),
+    'pasos coincidentes del banco propio ·',wasm.length,'bytes por traza');
   else console.log(steps.length,'pasos WASM registrados. Comparación nativa pendiente.');
 }

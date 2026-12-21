@@ -216,3 +216,13 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python tools/build_pe001.py --help` mostró los modos independientes. `python -m unittest discover -s tests -p test_build_pe001.py` pasó 8/8 con construcción y arranque simulados. El cierre efectivo del grupo de procesos sigue pendiente de Linux.
 - `node tools/compare-ppu.mjs` registró 12 pasos del banco propio WASM. `node --test tests/compare-ppu.test.mjs` pasó 2/2 con controles de diferencias deliberadas. El adaptador C permanece sin compilar. No hay equivalencia nativa demostrada.
 - `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin instalaciones ni archivos comerciales.
+## PE-001 · Primer arranque nativo sintético aprobado
+
+- Ubuntu 24.04.5 LTS en WSL 2, PS3Recomp 0.20.0 con SHA-256 fijado, GCC/G++ 13.3.0, CMake 3.28.3, SDL2 2.30.0. Se reinició solo la distribución. El primer aislamiento ocultó la carpeta de trabajo (226/NAMESPACE). Se habilitó esa carpeta dentro del espacio temporal privado.
+- En una copia separada, `python3 -I tools/build_pe001.py --boot` como usuario sin privilegios, sin red, con /mnt inaccesible y controladores SDL de vídeo y audio dummy. Compilados libps3recomp_runtime.a y ps3recomp_boot_smoke. Se registraron 126 advertencias, entre ellas posibles argumentos nulos en códecs. Sin parches.
+- Resultado del proceso 0 y veredicto [smoke] PASS. Los 11 marcadores aparecieron en orden, con hilo secundario y retorno, tres cuadros solicitados y presentados según el banco, tres llamadas vblank y estado invitado 39 esperado. Registros locales excluidos de Git en build/pe001/evidencia-bl_707y5/. Sin ejecución del juego, comparación WASM ni validación audiovisual física.
+## PE-004 · Comparación del banco de control y revisión de avisos
+
+- `node tools/compare-ppu.mjs --wsl` compiló el banco propio en Ubuntu como nobody y lo comparó con el módulo WASM existente en Node.js. Coincidieron 12/12 pasos y 790.080 bytes. `python -m build.compare_browser` (automatización temporal) repitió la comparación incluyendo Chrome 159.0.8154.110 con el mismo resultado.
+- [Informe de comparación e inventario](reviews/PE-004.md). Revisadas 126 advertencias en 113 ubicaciones de PS3Recomp 0.20.0. Sin parches de terceros. Pendiente comparar una función upstream autorizada, no cubierta por el banco propio.
+- `python tools/check.py` pasó 33 pruebas Python y 226 Node. Sin instalaciones, reinicios ni datos comerciales.
