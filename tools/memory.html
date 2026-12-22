@@ -47,6 +47,9 @@ try{
     }
   }finally{m.releaseAll();}
   out.textContent='Dos ejecuciones · resultado 42 · 64 KiB y 1 MiB simultáneos · memoria liberada';
+  const {runFiles}=await import('./file-run.mjs');
+  await runFiles(get);
+  out.textContent+=' · file.elf leyó EMPI y cerró el archivo';
   out.dataset.state='pass';
 }catch(err){out.textContent=err.message;out.dataset.state='fail';}
 </script>

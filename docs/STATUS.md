@@ -292,3 +292,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_memory.py --build` en Ubuntu aislado generó demo.elf y file.elf. Node cargó entradas 0x10000 y 0x40000 con código de 84 y 72 bytes y datos de 64 y 184 bytes. Rechazó seis mutaciones de entrada, permisos, solapamiento, tamaño y desplazamiento.
 - `node build/check-files.cjs` temporal en Chrome comprobó dos ejecuciones del programa de memoria y rechazo de código alterado. El segundo programa solo se cargó en esta fase.
+
+## PE-033 · Archivos desde la PPU
+
+- `python3 tools/build_memory.py --build` en Ubuntu aislado y `node build/check-files.cjs` temporal en Chrome 159.0.8154.110. demo.elf devolvió 42 dos veces y file.elf leyó EMPI con las llamadas 801, 802 y 804. Se verificaron archivo ausente y descriptor cerrado. [Límites y reproducción](STORAGE_FIXTURE.md).
+- Node ejecutó runFiles con los resultados locales y rechazó una instrucción modificada en una copia de file.elf. `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores.

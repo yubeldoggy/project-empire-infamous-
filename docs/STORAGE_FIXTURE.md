@@ -55,3 +55,9 @@ La prueba sintética de tests/cache-camera.test.mjs solicita los bloques 0, 1, 0
 Desde el monitor, ejecutar un diagnóstico completo, elegir una de las tres ranuras y pulsar «Guardar resumen». Para recuperarlo, abrir el mismo origen (protocolo, host y puerto) con el mismo perfil y pulsar «Recuperar resumen». Solo se guardan fecha, pico de memoria, tiempo de lectura y recuento de cuadros. No son partidas.
 
 Cada ranura alterna dos registros con generación y SHA-256. Se verifica el contenido al leer y después de escribir. Un bloqueo Web Locks serializa las operaciones de la interfaz por ranura. Si una copia está dañada se ofrece la válida. Los fallos de acceso se propagan sin cambiar de almacén. El resumen de integridad detecta daños accidentales y no autentica al autor. Ambas copias comparten origen y pueden perderse al borrar datos del navegador. El usuario no necesita seleccionar archivos.
+
+## PE-033 · Lectura desde el programa PPC64 propio
+
+La prueba de memoria incluye file.elf y file.wasm. Reproducir con `python3 tools/build_memory.py --build` en Ubuntu aislado y servir únicamente build/pe031-memory en localhost como indica PAGED_MEMORY.md. El generador crea message.txt con siete bytes propios. El navegador monta demo/message.txt en ReadOnlyVFS y precarga sus bytes antes de entrar al despachador síncrono.
+
+El programa traducido usa sc con 801, 802 y 804. El despachador de PS3Recomp deriva las tres consultas a un adaptador JS privado de solo lectura. Lee la ruta desde la memoria del invitado y escribe el descriptor, cuatro bytes y el contador de 64 bits en big-endian. El programa devuelve EMPI en r8. El diagnóstico repite con montaje vacío y comprueba ENOENT, EBADF, cierre y ausencia de descriptores pendientes. No utiliza sys_fs.c completo, almacenamiento persistente ni rutas del equipo.

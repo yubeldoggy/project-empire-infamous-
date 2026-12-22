@@ -70,11 +70,29 @@ SECTIONS {
         'event32:function(){throw Error()}});')
     run('emcc',*common,'--no-entry','-sSTANDALONE_WASM=1','--js-library','hooks.js',
         '-sEXPORTED_FUNCTIONS=["_run_demo","_code_byte"]','-o','demo.wasm')
+    file_elf = (work/'file.elf').read_bytes()
+    pc, table = struct.unpack_from('>QQ',file_elf,24)
+    stride,count = struct.unpack_from('>HH',file_elf,54)
+    headers = [struct.unpack_from('>II6Q',file_elf,table+i*stride) for i in range(count)]
+    text, = [s for s in headers if s[:2]==(1,5) and s[3]==pc]
+    data = file_elf[text[2]:text[2]+text[5]]
+    fn = PPULifter().lift_function(disassemble_bytes(data,pc),pc,pc+len(data))
+    body = '\n'.join(fn.body_lines)
+    if fn.fallthrough_to or body.count('lv2_syscall(ctx);')!=3:
+        raise ValueError('Unexpected file program')
+    (work/'file.inc').write_text(body)
+    (work/'file_bytes.inc').write_text(','.join(map(str,data)))
+    (work/'file.js').write_text('mergeInto(LibraryManager.library,{'
+        'file_op:function(){throw Error()},read32:function(){throw Error()}});')
+    run('emcc','-std=gnu17','-O2','-I.',str(platform/'file_probe.c'),'--no-entry',
+        '-sSTANDALONE_WASM=1','--js-library','file.js',
+        '-sEXPORTED_FUNCTIONS=["_run_file","_code_byte"]','-o','file.wasm')
     output = ROOT/'build/pe031-memory'
     output.mkdir(exist_ok=True,parents=True)
-    for name in ('demo.elf','file.elf','demo.wasm','LICENSE'):
+    (output/'message.txt').write_bytes(b'EMPIRE\n')
+    for name in ('demo.elf','file.elf','demo.wasm','file.wasm','LICENSE'):
         shutil.copyfile(work/name,output/name)
-    for name in ('virtual-memory','dispatch','ppc-elf'):
+    for name in ('virtual-memory','dispatch','ppc-elf','file-run','vfs'):
         shutil.copyfile(ROOT/f'web/{name}.mjs',output/f'{name}.mjs')
     shutil.copyfile(ROOT/'tools/memory.html',output/'index.html')
 
