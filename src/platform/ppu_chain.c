@@ -3,6 +3,11 @@
 static ppu_context cpu;
 static void (*g_trampoline_fn)(void *);
 static uint32_t hops;
+static struct {
+    ppu_context cpu;
+    void (*next)(void *);
+    uint32_t hops;
+} waiting;
 static const uint8_t code[] = {
 #include "code.inc"
 };
@@ -73,16 +78,57 @@ static void func_00010090(void *ctx) {
     if(ctx!=&cpu) __builtin_trap();
     dispatch(0x10090);
 }
-static void drain(ppu_context *ctx) {
+static void func_00010050(void *ctx) {
+    if(ctx!=&cpu) __builtin_trap();
+    dispatch(0x10050);
+}
+static void cycle(void *ctx) {
+    (void)ctx;
+    g_trampoline_fn=cycle;
+}
+static int drain(ppu_context *ctx, int testing_cycle) {
     while(g_trampoline_fn) {
         void (*next)(void *)=g_trampoline_fn;
         g_trampoline_fn=NULL;
-        if(next!=func_00010090 || hops>=1) __builtin_trap();
+        if(hops>=2) return 0;
+        if(testing_cycle ? next!=cycle : next!=(hops ? func_00010090 : func_00010050))
+            __builtin_trap();
+        /* Private request 7 parks before the consuming service. The caller
+           unwinds normally; its live link and pending fragment stay saved. */
+        if(!testing_cycle && hops==1 && ctx->gpr[8]==7) {
+            if(waiting.next) __builtin_trap();
+            waiting.cpu=*ctx;
+            waiting.next=next;
+            waiting.hops=hops;
+            ctx->gpr[3]=0xfffffffdu;
+            return 1;
+        }
         hops++;
         next(ctx);
     }
+    return 1;
 }
-#define DRAIN_TRAMPOLINE(ctx) drain(ctx)
+uint32_t chain_cycle(void) {
+    if(waiting.next || g_trampoline_fn) return 0;
+    hops=0;
+    g_trampoline_fn=cycle;
+    return !drain(&cpu,1) && hops==2 && !g_trampoline_fn;
+}
+#define DRAIN_TRAMPOLINE(ctx) do { if(!drain(ctx,0)) __builtin_trap(); } while(0)
+static void epilogue(ppu_context *ctx) {
+#include "10070.inc"
+}
+uint32_t chain_resume(uint32_t tls,uint32_t ready) {
+    if(!waiting.next || waiting.cpu.gpr[13]!=tls || !ready) return 0xffffffffu;
+    cpu=waiting.cpu;
+    hops=waiting.hops;
+    g_trampoline_fn=waiting.next;
+    waiting.next=NULL;
+    cpu.gpr[8]=6;
+    DRAIN_TRAMPOLINE(&cpu);
+    epilogue(&cpu);
+    return (uint32_t)cpu.gpr[3];
+}
 static void ps3_indirect_call(ppu_context *ctx) {
     if(ctx->ctr>0xffffffffu || ctx->lr!=0x10070) __builtin_trap();
     dispatch((uint32_t)ctx->ctr);
@@ -103,6 +149,9 @@ static void second(ppu_context *ctx) {
 static void fragment(ppu_context *ctx) {
 #include "10090.inc"
 }
+static void bridge(ppu_context *ctx) {
+#include "10050.inc"
+}
 static void func_00010020(ppu_context *ctx) { (void)ctx; dispatch(0x10020); }
 static void func_00010040(ppu_context *ctx) { (void)ctx; dispatch(0x10040); }
 static void entry(ppu_context *ctx) {
@@ -119,6 +168,7 @@ uint32_t chain_call(uint32_t pc) {
         case 0x10000: entry(&cpu); break;
         case 0x10020: middle(&cpu); break;
         case 0x10040: leaf(&cpu); break;
+        case 0x10050: bridge(&cpu); break;
         case 0x10060: indirect(&cpu); break;
         case 0x10080: first(&cpu); break;
         case 0x10090: fragment(&cpu); break;
@@ -148,10 +198,23 @@ int main(void) {
         chain_init(0x20010,0x10f00000);
         chain_request(ids[i],i==9 ? 0x20015 : 0x20014,i==9 ? 0 : 0xdeadbeef);
         uint32_t result=chain_call(0x10060);
-        if(g_trampoline_fn || hops!=i%2 || cpu.lr!=0x11040 || cpu.ctr!=target || cpu.gpr[11]!=1+i%2 ||
+        if(g_trampoline_fn || hops!=2*(i%2) || cpu.gpr[9]!=42*(i%2) ||
+           cpu.lr!=0x11040 || cpu.ctr!=target || cpu.gpr[11]!=1+i%2 ||
            cpu.gpr[2]!=0x20010 || cpu.gpr[13]!=0x10f00000) return 1;
         printf("%s[%" PRIu32 ",%" PRIu32 "]",i?",":"",result,output);
     }
+    if(!chain_cycle()) return 2;
+    target=0x100a0;
+    chain_init(0x20010,0x10f00000);
+    chain_request(7,0x20014,123);
+    if(chain_call(0x10060)!=0xfffffffdu || !waiting.next || hops!=1) return 3;
+    chain_init(0x20010,0x10f01000);
+    if(chain_resume(0x10f00000,signal_pending)!=0xffffffffu) return 4;
+    chain_request(5,0,0);
+    if(chain_call(0x10060) || chain_resume(0x10f01000,signal_pending)!=0xffffffffu) return 5;
+    if(chain_resume(0x10f00000,signal_pending) || signal_pending || hops!=2 ||
+       cpu.gpr[4]!=123 || cpu.gpr[9]!=42 || cpu.lr!=0x11040 ||
+       chain_resume(0x10f00000,1)!=0xffffffffu) return 6;
     puts("]}");
     return ferror(stdout);
 }

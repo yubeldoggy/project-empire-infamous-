@@ -253,3 +253,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_chain.py --build` en Ubuntu aislado con GCC y Emscripten. El traductor generó un salto diferido de 0x100a0 a 0x10090. Se actualizaron el HTML y el JS del diagnóstico en build/pe015 después de compilar.
 - `node build/check-trampoline.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos y 11 indirectos frente a GCC, 8 rechazos y detección de un byte ELF alterado. Solo en Chrome se verificaron los 8 pasos de dos trabajos cooperativos con TLS separado y señal de un consumo.
 - `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores. [Límites y reproducción](PAGED_MEMORY.md). PE-031 sigue pendiente.
+
+## PE-015 · Dos saltos diferidos y reanudación
+
+- `python3 tools/build_chain.py --build` en Ubuntu aislado compiló GCC y WASM. GCC validó el límite de saltos y la recuperación del contexto. Tras completar la interfaz se actualizaron el HTML y el JS de build/pe015.
+- `node build/check-trampoline.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos y 11 indirectos frente a GCC, 10 rechazos de acceso y despacho, un ciclo acotado, una reanudación y tres intentos inválidos. Detectó también el byte ELF alterado. [Alcance y reproducción](PAGED_MEMORY.md).
+- `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores. Prueba sintética con un solo punto de espera, sin LV2 real.

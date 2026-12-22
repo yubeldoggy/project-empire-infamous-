@@ -95,7 +95,7 @@ export async function runIndirect(module,code,calls){
   const image=loadSyntheticElf(bytes), {memory}=image;
   try{
     const context=image.createThread(0), slot=context.toc+4;
-    const peer=image.createThread(1), fragment=0x10090;
+    const peer=image.createThread(1), fragment=0x10090, bridge=0x10050, resume=0x10070;
     const ids=new Map([[context.tls,7],[peer.tls,8]]);
     const dispatcher=new Dispatcher(memory,2);
     const services=createServices({
@@ -131,16 +131,18 @@ export async function runIndirect(module,code,calls){
       service,read32:p=>memory.read32(address(p)),
       write32:()=>{throw Error('Escritura inesperada');},
       dispatch:pc=>{
-        const deferred=pc===fragment && e.chain_reg(34)===1n && e.chain_reg(33)===BigInt(allowed[1]);
+        const deferred=((pc===bridge && e.chain_reg(34)===1n) ||
+          (pc===fragment && e.chain_reg(34)===2n)) && e.chain_reg(33)===BigInt(allowed[1]);
         check(deferred || allowed.includes(pc),'Destino indirecto denegado');
-        check(dispatcher.current.pc===entry && e.chain_reg(32)===0x10070n,'Enlace indirecto incorrecto');
+        check([entry,resume].includes(dispatcher.current.pc) && e.chain_reg(32)===0x10070n,'Enlace indirecto incorrecto');
         dispatcher.call(pc);
       }
     }});
     e._initialize?.();
     check(image.code===entry && memory.read(targets[0],code.length).every((v,i)=>v===e.chain_byte(i)),
       'Código ELF distinto del módulo');
-    for(const pc of [entry,...allowed,fragment])dispatcher.register(pc,()=>e.chain_call(pc)>>>0);
+    for(const pc of [entry,...allowed,bridge,fragment])dispatcher.register(pc,()=>e.chain_call(pc)>>>0);
+    dispatcher.register(resume,frame=>e.chain_resume(frame.registers[13],Number(pending))>>>0);
     function invoke(target,id,bad=false,thread=context){
       memory.write32(context.toc+8,target);
       e.chain_init(thread.toc,thread.tls);
@@ -154,12 +156,12 @@ export async function runIndirect(module,code,calls){
       const target=allowed[i%2], result=invoke(target,id,bad);
       check(result===(expected>>>0) && result===calls[i][0] && count===i+1 &&
         memory.read32(slot)===calls[i][1] && calls[i][1]===(i<2?0:word),'Servicio distinto en caso '+i);
-      check(dispatcher.depth===0 && e.chain_reg(34)===BigInt(i%2) &&
+      check(dispatcher.depth===0 && e.chain_reg(34)===BigInt(2*(i%2)) && e.chain_reg(9)===BigInt(42*(i%2)) &&
         e.chain_reg(32)===0x11040n && e.chain_reg(33)===BigInt(target) &&
         e.chain_reg(11)===BigInt(1+i%2) && e.chain_reg(2)===BigInt(context.toc) &&
         e.chain_reg(13)===BigInt(context.tls),'Contexto indirecto incorrecto');
     }
-    for(const target of [entry,0x10081,slot,fragment]){
+    for(const target of [entry,0x10081,slot,fragment,bridge,resume]){
       try{invoke(target,3);throw Error('Destino aceptado');}
       catch(error){if(error.message!=='Destino indirecto denegado')throw error;}
       check(!dispatcher.depth && count===vectors.length && memory.read32(slot)===word,'Efecto inesperado');
@@ -174,7 +176,7 @@ export async function runIndirect(module,code,calls){
       scheduler.add(id,()=>{
         const [request,expected]=steps[index++];
         const result=invoke(allowed[1],request,false,thread);
-        check(result===(expected>>>0) && e.chain_reg(34)===1n && e.chain_reg(32)===0x11040n &&
+        check(result===(expected>>>0) && e.chain_reg(34)===2n && e.chain_reg(32)===0x11040n &&
           dispatcher.depth===0 && memory.read32(thread.tls)===id,'Fallo al alternar hilos');
         return index===steps.length?'done':'yield';
       });
@@ -183,6 +185,21 @@ export async function runIndirect(module,code,calls){
     schedule(peer,[[4,8],[6,-3],[6,0],[2,word],[6,-3]]);
     const run=scheduler.run(8);
     check(run.complete && !run.faults && run.steps===8 && count===vectors.length+8,'Fallo de sincronización');
+    check(e.chain_cycle()===1 && e.chain_reg(34)===2n,'Ciclo sin límite');
+    memory.write32(slot,0);
+    const before=count;
+    const wake=thread=>dispatcher.call(resume,0,thread);
+    check(!pending && invoke(allowed[1],7,false,peer)===0xfffffffd &&
+      e.chain_reg(34)===1n && count===before,'Suspensión incorrecta');
+    const saved=Array.from({length:34},(_,i)=>e.chain_reg(i));
+    check(wake(peer)===0xffffffff && count===before,'Reanudación prematura');
+    check(invoke(allowed[0],3)===0 && invoke(allowed[0],5)===0 && pending &&
+      wake(context)===0xffffffff && pending,'Señal de otro hilo');
+    check(wake(peer)===0 && !pending && e.chain_reg(34)===2n &&
+      saved.every((v,i)=>e.chain_reg(i)===(i===3?0n:i===8?6n:v)) &&
+      memory.read32(slot)===word && memory.read32(peer.tls)===8,'Contexto perdido');
+    check(invoke(allowed[0],5)===0 && wake(peer)===0xffffffff && pending &&
+      invoke(allowed[0],6)===0 && count===before+5 && !dispatcher.depth,'Reanudación duplicada');
     return vectors.length;
   }finally{memory.releaseAll();}
 }
