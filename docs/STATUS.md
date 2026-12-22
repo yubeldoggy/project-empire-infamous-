@@ -236,3 +236,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_lift_probe.py --build` en Ubuntu sin red, sin acceso a las unidades Windows y con usuario sin privilegios. GCC y Emscripten compilaron cuatro instrucciones PPU propias traducidas por PS3Recomp 0.20.0 junto con el callback de vblank del smoke. Identificador de hilo simulado.
 - `node build/check-lift.cjs` (automatización temporal de Chrome 159.0.8154.110) confirmó 40/40 casos y tres controles negativos. [Detalles, límites y reproducción](reviews/PE-004.md). Sin arranque web completo ni datos comerciales.
 - `python tools/check.py` pasó 33 pruebas Python y 226 Node. Binarios y trazas en build/pe004-lift, fuera de Git.
+## PE-015 · Despacho anidado con ELF sintético
+
+- `python3 tools/build_chain.py --build` en Ubuntu aislado. El primer enlace de Emscripten rechazó las tres importaciones. Se declararon para el enlace y se verifica su lista exacta al instanciar. El primer ELF escribió la longitud en p_memsz y el cargador lo rechazó. Se corrigió el generador para modificar p_filesz sin relajar la validación.
+- Node y `node build/check-chain.cjs` (prueba temporal de Chrome 159.0.8154.110) verificaron cuatro resultados nativos y cuatro rechazos controlados. Chrome rechazó además una instrucción alterada en memoria. [Alcance y reproducción](PAGED_MEMORY.md).
+- `python tools/check.py` pasó 33 pruebas Python y 228 Node. Los artefactos quedaron en build/pe015, fuera de Git. Sin datos comerciales.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · Cadena PPU</title>
+<style>
+body{background:#10151c;color:#e6edf5;font:17px/1.6 system-ui;margin:7vh auto;padding:1rem;max-width:44rem}
+small,a,strong{color:#a2e5dc}section,output{display:block;background:#17212c;padding:1.2rem;border-radius:.7rem;margin:1rem 0}
+h1{line-height:1.15}output[data-state=fail]{color:#fda4af}
+</style>
+<small>PROJECT EMPIRE · PE-015</small>
+<h1>Funciones PPU encadenadas</h1>
+<section>ELF sintético · TOC y datos de hilo<br><strong id="trace"></strong></section>
+<output role="status">Comparando registros y memoria…</output>
+<p>Prueba local con instrucciones propias. <a href="./LICENSE">Licencia de PS3Recomp</a></p>
+<script type="module">
+const out=document.querySelector('output');
+try{
+  const {runChain}=await import('./ppu-chain.mjs');
+  const {code,cases}=await (await fetch('./reference.json',{cache:'no-store'})).json();
+  const module=await WebAssembly.compile(await (await fetch('./chain.wasm',{cache:'no-store'})).arrayBuffer());
+  if(cases.length!==4)throw Error('Referencia incompleta');
+  for(const [i,row] of cases.entries()){
+    const {result,path}=await runChain(module,code,row);
+    if(!i)document.querySelector('#trace').textContent=path.map(p=>'0x'+p.toString(16)).join(' → ')+' · resultado '+result;
+  }
+  for(const mode of ['missing','stale','depth','readonly'])
+    await runChain(module,code,cases[0],mode);
+  out.textContent='4/4 resultados coincidentes · 4/4 fallos controlados';
+  out.dataset.state='pass';
+}catch(error){out.textContent=error.message;out.dataset.state='fail';}
+</script>
+</html>

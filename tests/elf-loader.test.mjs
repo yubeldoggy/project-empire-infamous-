@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import { loadSyntheticElf } from '../web/elf-loader.mjs';
 import { syntheticImage, runElfProbe } from '../web/elf-probe.mjs';
 import { PAGE } from '../web/virtual-memory.mjs';
+import { chainImage } from '../web/ppu-chain.mjs';
+
+test('el ELF de la cadena mantiene p_memsz y separa código, TOC y TLS',()=>{
+  const code=Uint8Array.from({length:76},(_,i)=>i);
+  const image=loadSyntheticElf(chainImage(code,0x80000000,3));
+  const {memory}=image;
+  const thread=image.createThread(0);
+  assert.equal(image.code,PAGE);
+  assert.equal(image.segments[0].size,PAGE);
+  assert.deepEqual(memory.read(image.code,76),code);
+  assert.throws(()=>memory.write32(image.code,1),/permission/);
+  assert.equal(memory.read32(thread.toc),0x80000000);
+  assert.equal(memory.read32(thread.tls),3);
+  assert.equal(memory.read32(thread.toc+4),0);
+  memory.releaseAll();
+});
+
+test('el programa encadenado rechaza un segmento de longitud inesperada',()=>{
+  for(const length of [75,77]) assert.throws(()=>chainImage(new Uint8Array(length),0,0),/Longitud/);
+});
 
 test('synthetic load, dispatch, memory and release', () => {
   const report = runElfProbe();
