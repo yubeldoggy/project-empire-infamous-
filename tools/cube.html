@@ -16,7 +16,15 @@ footer,p{font-size:14px;color:#a7b8d1}a{color:#69ebd3}
 </style>
 <header>PROJECT EMPIRE <span>PPU / WEBGPU</span></header>
 <h1>Cubo interactivo</h1>
+<style>
+button{border:1px solid #39516d;background:#16273f;color:#e5effa;border-radius:8px;font:inherit;padding:.4rem .8rem;cursor:pointer}
+button:hover{border-color:#69ebd3}canvas{cursor:grab}canvas:active{cursor:grabbing}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin-top:1rem;font-size:14px}
+#pad{margin-left:auto;color:#a7b8d1}
+</style>
 <section><canvas aria-label="Cubo tridimensional con textura"></canvas><output>Iniciando…</output></section>
+<nav><button id="pause">Pausar giro</button><button id="reset">Restablecer</button><span id="pad">Teclado y ratón</span></nav>
+<p>WASD para mover · Arrastra o usa las flechas para orbitar · Rueda para acercar · Espacio para pausar · R para reiniciar</p>
 <footer><p>8 vértices · 12 triángulos · Textura desde VFS</p><a href="./LICENSE">Licencia de PS3Recomp</a></footer>
 <script type="module" src="./cube.mjs"></script>
 </html>

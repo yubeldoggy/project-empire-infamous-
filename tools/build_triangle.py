@@ -38,14 +38,15 @@ SECTIONS {
     code = elf[segment[2]:segment[2]+segment[5]]
     fn = PPULifter().lift_function(disassemble_bytes(code,pc),pc,pc+len(code))
     body = '\n'.join(fn.body_lines)
-    if fn.fallthrough_to or body.count('vm_write32')!=(24 if cube else 9):
+    if fn.fallthrough_to or body.count('vm_write32')!=(30 if cube else 9):
         raise ValueError('Unexpected stores')
     (work/'draw.inc').write_text(body)
     (work/'bytes.inc').write_text(','.join(map(str,code)))
     common = ['-std=gnu17','-O2','-I.',str(src/f'{name}.c')]
     run('gcc',*common,'-o','native')
     run('./native')
-    (work/'hooks.js').write_text('mergeInto(LibraryManager.library,{write32:function(){throw Error()}});')
+    (work/'hooks.js').write_text('mergeInto(LibraryManager.library,{write32:function(){throw Error()},'
+                                 'read32:function(){throw Error()}});')
     run('emcc',*common,'--no-entry','-sSTANDALONE_WASM=1','--js-library','hooks.js',
         f'-sEXPORTED_FUNCTIONS=["_{name}","_code_byte"]','-o','triangle.wasm')
     output = ROOT/('build/pe006-cube' if cube else 'build/pe006-ppu')
@@ -55,7 +56,7 @@ SECTIONS {
     shutil.copyfile(work/'LICENSE',output/'LICENSE')
     modules = ['virtual-memory','dispatch','ppc-elf']
     if cube:
-        modules.extend(['cube','camera','vfs'])
+        modules.extend(['cube','camera','vfs','input-pad'])
         pixels = bytearray()
         for y in range(128):
             for x in range(128):

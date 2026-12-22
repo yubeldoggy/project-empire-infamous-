@@ -24,3 +24,11 @@ Codex PE-021: implementar transporte main/Worker y adaptador real cellPad confor
 «Activar captura» abre un Worker por sesión. La página envía únicamente el estado normalizado y el índice del mando estándar seleccionado. El Worker devuelve un paquete de 132 bytes, secuencia y transición de conexión. Solo se permite una petición pendiente. Son instantáneas y pueden omitir pulsaciones breves entre muestras. El modo local se indica si falla el Worker o no responde en dos segundos.
 
 Escape o pérdida de foco cierra la sesión y restablece el estado visible. El transporte no implementa cellPad, memoria invitada, puertos múltiples simultáneos ni los modos del runtime.
+
+## PE-021 · Cubo PPU interactivo
+
+Generar con `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. Desde la raíz, servir con `python -m http.server 8100 --bind 127.0.0.1 --directory build/pe006-cube`. Abrir http://127.0.0.1:8100/ en Chrome con WebGPU. Detener el servidor con Ctrl+C.
+
+WASD mueve el cubo. Las flechas o el arrastre orbitan la cámara. La rueda ajusta la distancia. Espacio pausa el giro y R restablece la posición. Con un mando estándar, las palancas controlan objeto y cámara, los gatillos ajustan la distancia y los botones inferior y superior pausan y restablecen.
+
+El navegador normaliza entradas y limita los desplazamientos. Escribe seis deltas en punto fijo a partir de TOC+96. La PPU recompilada los suma a la posición, orientación, distancia y giro en TOC+128. El navegador lee los resultados para construir las matrices de WebGPU. Es un protocolo de diagnóstico independiente de cellPad. El contador muestra la frecuencia de callbacks de animación.

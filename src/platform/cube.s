@@ -17,6 +17,19 @@ _start:
     vertex 60,5,4,5
     vertex 72,4,5,5
     vertex 84,5,5,5
+    # Integrate signed fixed-point deltas into the persistent guest pose.
+.macro axis n
+    lwz 6,96+\n(2)
+    lwz 7,128+\n(2)
+    add 6,6,7
+    stw 6,128+\n(2)
+.endm
+    axis 0
+    axis 4
+    axis 8
+    axis 12
+    axis 16
+    axis 20
     blr
 .data
 .long 0x90010

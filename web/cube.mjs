@@ -2,6 +2,68 @@ import {loadProgram} from './ppc-elf.mjs';
 import {Dispatcher} from './dispatch.mjs';
 import {ReadOnlyVFS} from './vfs.mjs';
 import {model,multiply,orbit,perspective} from './camera.mjs';
+import {keyboardState,gamepadState,selectGamepad,neutral,BUTTONS} from './input-pad.mjs';
+
+function controls(m,ptr,step){
+  const keys=new Set(), pause=document.querySelector('#pause'), label=document.querySelector('#pad');
+  let dx=0,dy=0,zoom=0,lastMask=0,spin=true,drag=null;
+  const initial=[0,0,.95,.43,5.5,0], scale=100000;
+  let pose;
+  function reset(){
+    pose=initial.slice();
+    pose.forEach((v,i)=>m.write32(ptr+128+i*4,Math.round(v*scale)));
+    dx=dy=zoom=0;
+  }
+  function toggle(){spin=!spin;pause.textContent=spin?'Pausar giro':'Reanudar giro';}
+  reset();
+  pause.onclick=toggle;
+  document.querySelector('#reset').onclick=reset;
+  addEventListener('keydown',ev=>{
+    if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+    if(ev.code==='Space' && ev.target instanceof HTMLButtonElement)return;
+    if(ev.code.startsWith('Arrow')||ev.code==='Space')ev.preventDefault();
+    if(!ev.repeat && ev.code==='Space')toggle();
+    if(!ev.repeat && ev.code==='KeyR')reset();
+    keys.add(ev.code);
+  });
+  addEventListener('keyup',ev=>keys.delete(ev.code));
+  addEventListener('blur',()=>{keys.clear();drag=null;dx=dy=zoom=0;});
+  canvas.onpointerdown=ev=>{
+    canvas.setPointerCapture(ev.pointerId);drag=ev;
+  };
+  canvas.onlostpointercapture=()=>{drag=null;};
+  canvas.onpointermove=ev=>{
+    if(!drag||drag.pointerId!==ev.pointerId)return;
+    dx+=ev.clientX-drag.clientX;dy+=ev.clientY-drag.clientY;drag=ev;
+  };
+  canvas.onwheel=ev=>{ev.preventDefault();zoom+=Math.sign(ev.deltaY)*.4;};
+  return dt=>{
+    let pad=null;
+    try{pad=gamepadState(selectGamepad(navigator.getGamepads?.()));}catch{}
+    const message=pad?'Mando · Palancas para mover y orbitar · Gatillos para zoom · A pausa · Y reinicia':'Teclado y ratón';
+    if(label.textContent!==message)label.textContent=message;
+    const g=pad??neutral(),k=keyboardState(keys);
+    if(g.mask & ~lastMask & BUTTONS.cross)toggle();
+    if(g.mask & ~lastMask & BUTTONS.triangle)reset();
+    lastMask=g.mask;
+    const arrow=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+    const delta=[(k.lx+g.lx)*dt,-(k.ly+g.ly)*dt,
+      (g.rx+arrow('ArrowRight','ArrowLeft'))*dt*2-dx*.009,
+      (g.ry+arrow('ArrowDown','ArrowUp'))*dt*2+dy*.009,
+      (g.l2-g.r2)*dt*3+zoom,spin?dt*.25:0];
+    dx=dy=zoom=0;
+    const bounds=[[-1,1],[-.7,.7],[-Infinity,Infinity],[-1.4,1.4],[4.2,10],[-Infinity,Infinity]];
+    delta.forEach((v,i)=>{
+      const [lo,hi]=bounds[i];
+      const change=Math.max(lo-pose[i],Math.min(hi-pose[i],v));
+      m.write32(ptr+96+i*4,Math.round(change*scale)>>>0);
+    });
+    step();
+    pose=pose.map((_,i)=>(m.read32(ptr+128+i*4)|0)/scale);
+    canvas.dataset.pose=pose.join();
+    return pose;
+  };
+}
 
 const canvas=document.querySelector('canvas'), status=document.querySelector('output');
 function check(ok,msg){if(!ok)throw Error(msg);}
@@ -16,9 +78,10 @@ async function start(){
   const adapter=await navigator.gpu?.requestAdapter();
   check(adapter,'WebGPU no disponible');
   const mod=await WebAssembly.compile(await get('cube.wasm'));
-  check(WebAssembly.Module.imports(mod).map(i=>i.module+'.'+i.name).join()==='env.write32','Importaciones inesperadas');
+  check(WebAssembly.Module.imports(mod).map(i=>i.module+'.'+i.name).sort().join()==='env.read32,env.write32','Importaciones inesperadas');
   const {entry,thread,memory:m,code}=loadProgram(await get('cube.elf'));
   const {exports:e}=await WebAssembly.instantiate(mod,{env:{
+    read32:p=>m.read32(Number(p)),
     write32:(p,v)=>m.write32(Number(p),v>>>0)
   }});
   e._initialize?.();
@@ -72,7 +135,8 @@ async function start(){
   const group=device.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[
     {binding:0,resource:{buffer:matrix}},{binding:1,resource:texture.createView()},
     {binding:2,resource:device.createSampler({minFilter:'linear',magFilter:'linear'})}]});
-  let depth,prev=0,frames=0,since=0,angle=0;
+  const update=controls(m,ptr,()=>dispatcher.call(entry,0,thread));
+  let depth,prev=0,frames=0,since=0;
   function frame(now){
     if(stopped)return;
     const dt=Math.max(0,Math.min(.05,(now-prev)/1000));
@@ -84,9 +148,9 @@ async function start(){
       depth?.destroy();
       depth=device.createTexture({size:[w,h],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT});
     }
-    angle+=dt*.25;
-    const view=orbit(.7,.43,5.5,0);
-    const transform=model(0,0,0,1,1,1,angle);
+    const [x,y,yaw,pitch,radius,angle]=update(dt);
+    const view=orbit(yaw,pitch,radius,0);
+    const transform=model(x,y,0,1,1,1,angle);
     device.queue.writeBuffer(matrix,0,multiply(perspective(.85,w/h,.1,100),multiply(view,transform)));
     const cmd=device.createCommandEncoder();
     const pass=cmd.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),

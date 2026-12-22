@@ -311,3 +311,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado y `node build/check-cube.cjs` temporal en Chrome 159.0.8154.110. GCC y WASM verificaron ocho vértices. Se comprobó la captura de tres caras, profundidad y textura del VFS. El contador de requestAnimationFrame mostró 144 FPS en un intervalo corto. No mide tiempo GPU ni rendimiento de un juego.
 - Servir con `python3 -m http.server 8100 --bind 127.0.0.1 --directory build/pe006-cube` y abrir http://127.0.0.1:8100/. Finalizar con Ctrl+C. La PPU genera las posiciones. El navegador arma los índices de las caras y las matrices. WebGPU ejecuta shaders WGSL propios.
+
+## PE-021 · Controles enviados a la PPU
+
+- `python3 tools/build_triangle.py --build --cube` verificó con GCC la acumulación de seis ejes en dos llamadas. `node build/check-controls.cjs` temporal en Chrome 159.0.8154.110 verificó desplazamiento, órbita, rueda, pausa, reinicio y palancas simuladas. Se inspeccionó build/cube.png. Mando físico pendiente. [Uso y límites](INPUT_FIXTURE.md).
+- Regresión con `python3 tools/build_triangle.py --build` y `node build/check-triangle.cjs` temporal, 283.976 píxeles comprobados. `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores.

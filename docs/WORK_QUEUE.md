@@ -43,7 +43,7 @@
 | ID | Responsable | Tarea | Estado |
 |---|---|---|---|
 | PE-020 | ChatGPT | Fixture de entrada, paquete BE y comprobación de cabecera cellPad | Hecho; navegador pendiente |
-| PE-021 | Codex | Transporte Worker y adaptación cellPad real; validar puertos, eventos y modos | Transporte de estados probado con teclado automatizado y mando simulado. Pendientes mando físico, cellPad y PE-001/002/003. Ver INPUT_FIXTURE.md. |
+| PE-021 | Codex | Transporte Worker y adaptación cellPad real; validar puertos, eventos y modos | Transporte de estados probado con teclado automatizado y mando simulado. Cubo PPU con teclado, ratón y palancas simuladas verificado. Pendientes mando físico, cellPad y PE-001/002/003. Ver INPUT_FIXTURE.md. |
 | PE-022 | Claude | Revisar semántica, privacidad, foco, latencia y remapeo | Pendiente, solo revisión |
 
 ## Protocolo de entrega
