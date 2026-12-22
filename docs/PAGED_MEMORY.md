@@ -166,3 +166,13 @@ El mismo generador extrae temporalmente sys_time_get_current_time y sys_ppu_thre
 El módulo integrado importa únicamente store32 y store64. Chrome carga PET2 y comprueba longitud y bytes frente a la secuencia traducida previamente. El despachador entra por el OPD y suministra r2 y r13. El adaptador escribe primero el ID del hilo mediante HLE. Después, nueve instrucciones PPU preparan los punteros desde r2, invocan 145, guardan el estado en r6, invocan 147 y escriben la frecuencia. Se comprueban LR, r2, r13, r6, r11 y r3. Las escrituras big-endian de segundos, nanosegundos, ID y frecuencia ocupan 28 bytes desde 0x20030. Una página de solo lectura debe impedir la primera escritura y un byte de código alterado debe impedir la ejecución.
 
 GCC verifica los mismos valores de salida en un adaptador local sin cargar el ELF. La carga PET2 y los permisos de memoria se prueban en Chrome. La secuencia es fija y no ejecuta binarios externos.
+
+## PE-031 · Memoria LV2 y programa PPC64 propio
+
+En Ubuntu aislado, con el ZIP verificado y las herramientas ya disponibles, ejecutar `python3 tools/build_memory.py --build`. Servir únicamente el resultado con `python3 -m http.server 8098 --bind 127.0.0.1 --directory build/pe031-memory`. Abrir http://127.0.0.1:8098/ y detener el servidor al terminar.
+
+Clang 15 y LLD 15 ensamblan y enlazan memory_demo.s como ELF64 PowerPC big-endian. El generador traduce dos funciones fijas mediante PS3Recomp 0.20.0. El navegador lee el segmento ejecutable del ELF generado, lo coloca en PET2 y coteja sus 84 bytes con el módulo WASM antes de despachar la entrada. El anfitrión proporciona TOC, TLS y el enlace de retorno. No hay carga de ejecutables arbitrarios, SDK, arranque de firmware ni prueba en consola.
+
+El programa solicita 64 KiB mediante LV2 348, llama a una función que escribe y recupera 42, guarda el resultado en TOC+36, libera mediante 349 y vuelve al anfitrión. Las funciones y la búsqueda de huecos proceden del ZIP fijado. La consulta de reservas omite la primera página de gráficos. El adaptador solo admite una página en 0x10010000, con respaldo C y reflejo en la memoria virtual JS. Se comparan las lecturas. El adaptador retira el mapeo JS tras el éxito de la liberación y conserva el búfer C para reutilizarlo.
+
+Se comprueba tamaño cero, agotamiento del adaptador al pedir dos páginas y doble liberación. Dos ejecuciones en la misma instancia verifican reinicialización, resultado, registros y contabilidad del asignador. Chrome comprueba también el rechazo tras liberar y que los bytes mapeados y residentes regresen al valor inicial. Estas mediciones solo cubren el diagnóstico.
