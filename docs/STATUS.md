@@ -259,3 +259,7 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_chain.py --build` en Ubuntu aislado compiló GCC y WASM. GCC validó el límite de saltos y la recuperación del contexto. Tras completar la interfaz se actualizaron el HTML y el JS de build/pe015.
 - `node build/check-trampoline.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos y 11 indirectos frente a GCC, 10 rechazos de acceso y despacho, un ciclo acotado, una reanudación y tres intentos inválidos. Detectó también el byte ELF alterado. [Alcance y reproducción](PAGED_MEMORY.md).
 - `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores. Prueba sintética con un solo punto de espera, sin LV2 real.
+
+## PE-030 · Comparación nativa acotada
+
+- Generación Node y GCC con los comandos de PAGED_MEMORY.md en copias temporales. `node build/check-pet.cjs` (temporal, Chrome 159.0.8154.110) confirmó 18 campos PET2 y 14 PET3 y rechazó un NID de referencia alterado. Sin archivos comerciales.

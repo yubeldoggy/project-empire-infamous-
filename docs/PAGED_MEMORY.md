@@ -128,3 +128,16 @@ En Chrome, FixtureScheduler alterna dos trabajos en ocho llamadas completas. El 
 En una prueba adicional, la petición privada 7 aparca al consumidor entre los dos saltos cuando la señal está ausente. Se copia ppu_context, el destino pendiente y el contador. El anfitrión consulta la señal y solicita reanudar con el TLS del consumidor. El adaptador restaura el contexto, cambia r8 a 6 para consumir la señal, recibe el resultado en r3 y ejecuta el epílogo traducido de 0x10070. Chrome compara los 32 registros generales, LR y CTR con los valores esperados y revisa la palabra compartida. Se rechazan intentos sin señal, con TLS ajeno y tras completar la espera.
 
 Solo hay una espera simultánea en un punto fijo. La pila del anfitrión se desenrolla al suspender. No se guarda una pila WASM arbitraria. Una función de prueba que vuelve a programarse comprueba el corte tras dos saltos. El límite protege el drenaje de trampolines, sin detectar bucles dentro de un fragmento.
+
+## PE-030 · Referencia nativa PET2 y PET3
+
+Desde la raíz en Linux, con build/ disponible, generar únicamente las imágenes sintéticas existentes.
+
+```sh
+node --input-type=module -e "import {inputs} from './tools/elf_compare.mjs';import fs from 'node:fs';fs.writeFileSync('build/pet.bin',Buffer.concat(inputs()))"
+gcc -Wall -Wextra -Werror src/platform/elf_reference.c -o build/pet
+build/pet < build/pet.bin > build/pet.json
+node --input-type=module -e "import {compare} from './tools/elf_compare.mjs';import fs from 'node:fs';console.log(compare(JSON.parse(fs.readFileSync('build/pet.json'))))"
+```
+
+En Chrome se usa el mismo compare con el JSON generado. La referencia C solo admite los dos diseños fijos. Contrasta direcciones, longitudes, palabras iniciales, final de BSS, OPD, valores iniciales de r2 y r13, TLS y la importación privada. Compara las banderas del ELF con accesos efectivos en JS. No prueba protecciones del kernel, registros de una CPU en marcha ni el cargador comercial.
