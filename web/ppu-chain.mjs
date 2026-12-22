@@ -2,6 +2,7 @@ import {contextImage} from './elf-probe.mjs';
 import {loadSyntheticElf} from './elf-loader.mjs';
 import {Dispatcher} from './dispatch.mjs';
 import {createServices,SERVICE} from './service-fixture.mjs';
+import {FixtureScheduler} from './scheduler-fixture.mjs';
 
 const targets=[0x10000,0x10020,0x10040];
 function check(ok,message){
@@ -94,6 +95,8 @@ export async function runIndirect(module,code,calls){
   const image=loadSyntheticElf(bytes), {memory}=image;
   try{
     const context=image.createThread(0), slot=context.toc+4;
+    const peer=image.createThread(1), fragment=0x10090;
+    const ids=new Map([[context.tls,7],[peer.tls,8]]);
     const dispatcher=new Dispatcher(memory,2);
     const services=createServices({
       read:p=>BigInt(memory.read32(p)),
@@ -101,10 +104,12 @@ export async function runIndirect(module,code,calls){
     },()=>1234n);
     let pending=false, count=0;
     function service(id,ptr,value){
-      check(dispatcher.depth===2 && allowed.includes(dispatcher.current.pc),'Servicio fuera de contexto');
+      const frame=dispatcher.current;
+      check(dispatcher.depth===2 && [allowed[0],fragment].includes(frame.pc),'Servicio fuera de contexto');
+      const tls=frame.registers[13];
+      check(ids.has(tls) && e.chain_reg(13)===BigInt(tls),'Hilo incorrecto');
       count++;
-      // Single synthetic thread and a nonblocking, consumable signal.
-      if(id===4) return 7;
+      if(id===4) return ids.get(tls);
       if(id===5){pending=true;return 0;}
       if(id===6){
         if(!pending)return -3;
@@ -126,7 +131,8 @@ export async function runIndirect(module,code,calls){
       service,read32:p=>memory.read32(address(p)),
       write32:()=>{throw Error('Escritura inesperada');},
       dispatch:pc=>{
-        check(allowed.includes(pc),'Destino indirecto denegado');
+        const deferred=pc===fragment && e.chain_reg(34)===1n && e.chain_reg(33)===BigInt(allowed[1]);
+        check(deferred || allowed.includes(pc),'Destino indirecto denegado');
         check(dispatcher.current.pc===entry && e.chain_reg(32)===0x10070n,'Enlace indirecto incorrecto');
         dispatcher.call(pc);
       }
@@ -134,12 +140,12 @@ export async function runIndirect(module,code,calls){
     e._initialize?.();
     check(image.code===entry && memory.read(targets[0],code.length).every((v,i)=>v===e.chain_byte(i)),
       'Código ELF distinto del módulo');
-    for(const pc of [entry,...allowed])dispatcher.register(pc,()=>e.chain_call(pc)>>>0);
-    function invoke(target,id,bad=false){
+    for(const pc of [entry,...allowed,fragment])dispatcher.register(pc,()=>e.chain_call(pc)>>>0);
+    function invoke(target,id,bad=false,thread=context){
       memory.write32(context.toc+8,target);
-      e.chain_init(context.toc,context.tls);
+      e.chain_init(thread.toc,thread.tls);
       e.chain_request(id,slot+Number(bad),bad?0:0xdeadbeef);
-      return dispatcher.call(entry,0,context);
+      return dispatcher.call(entry,0,thread);
     }
     const word=0xdeadbeef;
     const vectors=[[1,1234],[4,7],[3,0],[2,word],[6,-3],[5,0],[6,0],[6,-3],[99,-1],[3,-2,true],[2,word]];
@@ -148,15 +154,35 @@ export async function runIndirect(module,code,calls){
       const target=allowed[i%2], result=invoke(target,id,bad);
       check(result===(expected>>>0) && result===calls[i][0] && count===i+1 &&
         memory.read32(slot)===calls[i][1] && calls[i][1]===(i<2?0:word),'Servicio distinto en caso '+i);
-      check(dispatcher.depth===0 && e.chain_reg(32)===0x11040n && e.chain_reg(33)===BigInt(target) &&
+      check(dispatcher.depth===0 && e.chain_reg(34)===BigInt(i%2) &&
+        e.chain_reg(32)===0x11040n && e.chain_reg(33)===BigInt(target) &&
         e.chain_reg(11)===BigInt(1+i%2) && e.chain_reg(2)===BigInt(context.toc) &&
         e.chain_reg(13)===BigInt(context.tls),'Contexto indirecto incorrecto');
     }
-    for(const target of [entry,0x10081,slot]){
+    for(const target of [entry,0x10081,slot,fragment]){
       try{invoke(target,3);throw Error('Destino aceptado');}
       catch(error){if(error.message!=='Destino indirecto denegado')throw error;}
       check(!dispatcher.depth && count===vectors.length && memory.read32(slot)===word,'Efecto inesperado');
     }
+    // Alternate only at completed PPU calls. Each job owns a TLS page.
+    const scheduler=new FixtureScheduler();
+    memory.write32(slot,0);
+    function schedule(thread,steps){
+      const id=ids.get(thread.tls);
+      memory.write32(thread.tls,id);
+      let index=0;
+      scheduler.add(id,()=>{
+        const [request,expected]=steps[index++];
+        const result=invoke(allowed[1],request,false,thread);
+        check(result===(expected>>>0) && e.chain_reg(34)===1n && e.chain_reg(32)===0x11040n &&
+          dispatcher.depth===0 && memory.read32(thread.tls)===id,'Fallo al alternar hilos');
+        return index===steps.length?'done':'yield';
+      });
+    }
+    schedule(context,[[4,7],[3,0],[5,0]]);
+    schedule(peer,[[4,8],[6,-3],[6,0],[2,word],[6,-3]]);
+    const run=scheduler.run(8);
+    check(run.complete && !run.faults && run.steps===8 && count===vectors.length+8,'Fallo de sincronización');
     return vectors.length;
   }finally{memory.releaseAll();}
 }

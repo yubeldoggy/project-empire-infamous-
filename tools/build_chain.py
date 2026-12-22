@@ -23,7 +23,8 @@ def translate(work):
         0x10060: '7d4802a6 81820008 7d8903a6 4e800421 7d4803a6 4e800020',
         # Mark the selected path in r11 before the private service hook.
         0x10080: '39600001 44000002 4e800020',
-        0x100a0: '39600002 44000002 4e800020',
+        0x10090: '44000002 4e800020',
+        0x100a0: '39600002 4bffffec',  # tail branch to the service fragment
     }
     image = bytearray(0xac)
     for pc, body in bodies.items():
@@ -67,6 +68,6 @@ if __name__ == '__main__':
             code=list(image), **json.loads(result.stdout))))
         for name in ('LICENSE','chain.wasm'):
             shutil.copyfile(work/name,output/name)
-        for name in ('elf-probe','virtual-memory','dispatch','elf-loader','ppu-chain','service-fixture'):
+        for name in ('elf-probe','virtual-memory','dispatch','elf-loader','ppu-chain','service-fixture','scheduler-fixture'):
             shutil.copyfile(ROOT/f'web/{name}.mjs',output/f'{name}.mjs')
         shutil.copyfile(ROOT/'tools/chain.html',output/'index.html')

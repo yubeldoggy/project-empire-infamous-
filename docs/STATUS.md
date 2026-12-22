@@ -247,3 +247,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_chain.py --build` en Ubuntu aislado generó la referencia GCC y el módulo WASM. Tras completar la interfaz se copiaron el HTML y el módulo JS actualizados a build/pe015.
 - `node build/check-calls.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos, 11 indirectos, 7 rechazos y la detección adicional de un byte ELF alterado. [Alcance y reproducción](PAGED_MEMORY.md).
 - `python tools/check.py` pasó 33 pruebas Python y 228 Node. Solo instrucciones sintéticas. Sin prueba de LV2 ni de arranque comercial.
+
+## PE-015 · Trampolín acotado y servicios cooperativos
+
+- `python3 tools/build_chain.py --build` en Ubuntu aislado con GCC y Emscripten. El traductor generó un salto diferido de 0x100a0 a 0x10090. Se actualizaron el HTML y el JS del diagnóstico en build/pe015 después de compilar.
+- `node build/check-trampoline.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos y 11 indirectos frente a GCC, 8 rechazos y detección de un byte ELF alterado. Solo en Chrome se verificaron los 8 pasos de dos trabajos cooperativos con TLS separado y señal de un consumo.
+- `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores. [Límites y reproducción](PAGED_MEMORY.md). PE-031 sigue pendiente.

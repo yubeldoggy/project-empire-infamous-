@@ -27,7 +27,7 @@ try{
   for(const mode of ['missing','stale','depth','readonly'])
     await runChain(module,code,cases[0],mode);
   const total=await runIndirect(module,code,calls);
-  out.textContent='4 llamadas directas y '+total+' indirectas coinciden con GCC · 7 fallos controlados';
+  out.textContent='4 casos directos y '+total+' indirectos coinciden con GCC · 8 rechazos controlados · 2 hilos simulados en 8 pasos';
   out.dataset.state='pass';
 }catch(error){out.textContent=error.message;out.dataset.state='fail';}
 </script>
