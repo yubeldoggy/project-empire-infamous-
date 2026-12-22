@@ -38,11 +38,15 @@ SECTIONS {
     code = elf[segment[2]:segment[2]+segment[5]]
     fn = PPULifter().lift_function(disassemble_bytes(code,pc),pc,pc+len(code))
     body = '\n'.join(fn.body_lines)
-    if fn.fallthrough_to or body.count('vm_write32')!=(30 if cube else 18):
+    if fn.fallthrough_to or body.count('vm_write32')!=(32 if cube else 18):
         raise ValueError('Unexpected stores')
     (work/'draw.inc').write_text(body)
     (work/'bytes.inc').write_text(','.join(map(str,code)))
     common = ['-std=gnu17','-O2','-I.',str(src/f'{name}.c')]
+    if cube:
+        from build_dma import prepare_dma
+        prepare_dma(work)
+        common.extend(['-DCUBE_DMA','-DSPU_SCALAR_HELPERS',str(src/'cpu_probe/dma.c')])
     run('gcc',*common,'-o','native')
     run('./native')
     (work/'hooks.js').write_text('mergeInto(LibraryManager.library,{write32:function(){throw Error()},'

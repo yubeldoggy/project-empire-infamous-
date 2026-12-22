@@ -9,7 +9,7 @@ from pathlib import Path
 from build_pe001 import ROOT, verified_source
 
 
-def build(work):
+def prepare_dma(work):
     with zipfile.ZipFile(io.BytesIO(verified_source(ROOT))) as z:
         for name in ('LICENSE','runtime/spu/spu_helpers.h','runtime/spu/spu_context.h',
                      'runtime/spu/spu_dma.h','runtime/spu/spu_coherency.h',
@@ -18,6 +18,10 @@ def build(work):
             path=work/name
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(z.read('ps3recomp-master/'+name))
+
+
+def build(work):
+    prepare_dma(work)
     def run(*args):
         subprocess.run(args,cwd=work,check=True,timeout=90)
     common=['-std=gnu17','-O2','-DSPU_SCALAR_HELPERS','-I.',

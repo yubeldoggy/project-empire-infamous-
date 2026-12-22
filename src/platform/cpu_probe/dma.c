@@ -55,7 +55,34 @@ int transfer(uint32_t seed) {
     for(unsigned i=0;i<4;i++)if(lane(i)!=((seed+i+7*i+1)^(7*i+1)))return 4;
     return 0;
 }
-#ifndef __EMSCRIPTEN__
+#ifdef CUBE_DMA
+// Private, synchronous mailbox. Stage the PPU words in the isolated EA page.
+uint32_t geometry_job(uint32_t id,const uint32_t *input,uint32_t *output) {
+    static uint32_t completed;
+    if(!id || id!=(completed==UINT32_MAX ? 1u : completed+1u))return 0;
+    ctx.ls=local;
+    for(unsigned i=0;i<24;i++){
+        put(256+4*i,input[i]);
+        put(352+4*i,i%3==2 ? 0 : input[24+i%3]);
+    }
+    if(mfc_do_transfer(&ctx,128,0x10100,192,0x40))return 0;
+    for(unsigned offset=0;offset<96;offset+=16){
+        u128 v=spu_ls_read128(&ctx,128+offset);
+        u128 shift=spu_ls_read128(&ctx,224+offset);
+        // Convert unit positions to the same fixed point as the controls.
+        u128 scaled=spu_xor(v,v);
+        for(unsigned factor=100000;factor;factor>>=1){
+            if(factor&1)scaled=spu_a(scaled,v);
+            v=spu_a(v,v);
+        }
+        spu_ls_write128(&ctx,320+offset,spu_a(scaled,shift));
+    }
+    if(mfc_do_transfer(&ctx,320,0x10200,96,0x20))return 0;
+    for(unsigned i=0;i<24;i++)output[i]=get(512+4*i);
+    completed=id;
+    return id;
+}
+#elif !defined(__EMSCRIPTEN__)
 int main(void) {
     uint32_t seeds[]={0,0xffffffffu,0x12345678u};
     for(unsigned i=0;i<3;i++){

@@ -329,3 +329,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_dma.py --build` en Ubuntu aislado pasó GCC y generó WASM. Se añadió la página al generador y se copió en build/pe014-dma. Servir con `python3 -m http.server 8101 --bind 127.0.0.1 --directory build/pe014-dma`, abrir http://127.0.0.1:8101/ y detener con Ctrl+C.
 - `node build/check-dma.cjs` temporal en Chrome 159.0.8154.110 verificó 12 componentes con referencia JS y dos límites. GET de 32 bytes, helpers escalares de suma y XOR de cuatro componentes y PUT de 16 bytes. No hay decodificación de binarios SPU, ejecución concurrente ni prueba de SIMD acelerado.
 - `python tools/check.py` aprobó 33 pruebas Python y 228 Node. `git diff --check` sin errores.
+
+## PE-014 · Comunicación PPU y SPU en el cubo
+
+- `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. GCC verificó dos trabajos, 24 coordenadas transformadas y rechazo de solicitudes repetidas y antiguas. `node build/check-controls.cjs` temporal en Chrome 159.0.8154.110 verificó que los controles siguen funcionando al ejecutar el intercambio por cuadro.
+- La llamada privada de la PPU usa un número de solicitud, uno de finalización y un acuse en TOC+160, +164 y +168. El adaptador copia datos a la memoria de prueba del MFC. GET de 192 bytes, suma vectorial en punto fijo, PUT de 96 bytes y publicación del resultado en TOC+176. Una sola SPU síncrona. Sin ejecución paralela ni decodificación de programas SPU.
