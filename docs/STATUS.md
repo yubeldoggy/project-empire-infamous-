@@ -339,3 +339,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_triangle.py --build --cube` y `node build/check-combined.cjs` temporal en Chrome 159.0.8154.110. GCC validó el FIFO. En Chrome se probaron controles y mando simulado. Con giro pausado el centro horizontal de los píxeles opacos pasó de 512,4 a 554,7 al pulsar D. La captura local build/combined.png mostró 426 trabajos y 138 FPS en una muestra breve. [Reproducción y límites](INPUT_FIXTURE.md).
 - Regresión con `python3 tools/build_dma.py --build` y `node build/check-dma.cjs` (12 componentes y dos límites), `python3 tools/build_triangle.py --build` y `node build/check-rsx.cjs` (283.976 píxeles). `python tools/check.py` aprobó 33 Python y 228 Node. `git diff --check` sin errores.
+
+## PE-014 · Procesamiento paralelo de vértices
+
+- `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. `python tools/serve.py --cube --port 8100` sirve el directorio de diagnóstico con COOP y COEP. Abrir http://127.0.0.1:8100/parallel.html y detener con Ctrl+C. La página principal conserva la versión síncrona.
+- `node build/check-parallel.cjs` temporal en Chrome 159.0.8154.110. Una PPU en Worker comparte entradas y resultados por SharedArrayBuffer y Atomics con dos Workers de cuatro vértices. Cada uno usa memoria WASM privada y los ayudantes DMA y vectoriales del proyecto. La PPU espera dos acuses antes de continuar. Se verificó el límite de espera al omitir el segundo Worker.
+- 256 cuadros, 6.144 componentes idénticas al camino síncrono. Una muestra de 81,16 ms con Workers frente a 54,59 ms síncronos sin inicialización. El coste incluye comunicación y comprobaciones. No se presupone una aceleración ni se emulan dos procesadores SPU completos.

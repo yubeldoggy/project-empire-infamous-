@@ -18,18 +18,21 @@ class Handler(SimpleHTTPRequestHandler):
         return None
     def translate_path(self, path):
         candidate = Path(super().translate_path(path)).resolve()
-        if not candidate.is_relative_to(WEB):
-            return str(WEB / '__not_found__')
+        root = Path(self.directory).resolve()
+        if not candidate.is_relative_to(root):
+            return str(root / '__not_found__')
         return str(candidate)
 
-def make_server(port=8080):
-    return ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, directory=str(WEB)))
+def make_server(port=8080, cube=False):
+    root = WEB.parent / 'build/pe006-cube' if cube else WEB
+    return ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, directory=str(root)))
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--cube', action='store_true')
     args=parser.parse_args()
-    with make_server(args.port) as server:
+    with make_server(args.port, args.cube) as server:
         print(f'Project Empire: http://127.0.0.1:{server.server_port}', flush=True)
         try: server.serve_forever()
         except KeyboardInterrupt: pass

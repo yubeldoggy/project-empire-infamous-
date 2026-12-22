@@ -50,7 +50,7 @@ SECTIONS {
     run('gcc',*common,'-o','native')
     run('./native')
     (work/'hooks.js').write_text('mergeInto(LibraryManager.library,{write32:function(){throw Error()},'
-                                 'read32:function(){throw Error()}});')
+                                 'read32:function(){throw Error()},geometry:function(){throw Error()}});')
     run('emcc',*common,'--no-entry','-sSTANDALONE_WASM=1','--js-library','hooks.js',
         f'-sEXPORTED_FUNCTIONS=["_{name}","_code_byte"]','-o','triangle.wasm')
     output = ROOT/('build/pe006-cube' if cube else 'build/pe006-ppu')
@@ -60,7 +60,14 @@ SECTIONS {
     shutil.copyfile(work/'LICENSE',output/'LICENSE')
     modules = ['virtual-memory','dispatch','ppc-elf','rsx-plan']
     if cube:
-        modules.extend(['cube','camera','vfs','input-pad'])
+        run('emcc',*common[:4],'-DPARALLEL_PPU','--no-entry','-sSTANDALONE_WASM=1',
+            '--js-library','hooks.js','-sEXPORTED_FUNCTIONS=["_cube","_code_byte"]','-o','ppu.wasm')
+        run('emcc',*common[:3],*common[4:],'-DHALF_JOB','--no-entry','-sSTANDALONE_WASM=1',
+            '-sEXPORTED_FUNCTIONS=["_job_buffer","_run_half"]','-o','spu.wasm')
+        for extra in ('ppu.wasm','spu.wasm'):
+            shutil.copyfile(work/extra,output/extra)
+        shutil.copyfile(ROOT/'tools/parallel.html',output/'parallel.html')
+        modules.extend(['cube','camera','vfs','input-pad','parallel-worker'])
         pixels = bytearray()
         for y in range(128):
             for x in range(128):

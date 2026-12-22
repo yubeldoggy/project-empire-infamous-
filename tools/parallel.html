@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Project Empire · Trabajos SPU</title>
+<style>body{background:#081321;color:#def;font:18px/1.6 system-ui;margin:8vh auto;max-width:44rem;padding:1rem}output,a{color:#69ebd3}</style>
+<h1>Una PPU y dos Workers SPU</h1>
+<output>Comparando las dos rutas…</output>
+<p>256 cuadros · 4 vértices por Worker · Tiempo de cálculo y comunicación sin arranque</p>
+<a href="./LICENSE">Licencia de PS3Recomp</a>
+<script type="module">
+const out=document.querySelector('output');
+async function compile(name){return WebAssembly.compile(await (await fetch(name)).arrayBuffer());}
+async function test(ppu,spu,missing){
+  const workers=[],buffer=new SharedArrayBuffer(320);
+  let timer;
+  try{
+    return await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('Fallo del supervisor')),12000);
+      let ready=0;
+      function start(slot){
+        const w=new Worker('./parallel-worker.mjs',{type:'module'});
+        workers.push(w);
+        w.onerror=ev=>reject(Error(ev.message));
+        w.onmessage=({data})=>{
+          if(data==='ready'){
+            if(++ready===(missing?1:2))start(0);
+          }else if(data.error){
+            if(missing && slot===0 && data.error==='Tiempo agotado en señal 2')resolve();
+            else reject(Error(data.error));
+          }else if(missing)reject(Error('Se aceptó una respuesta incompleta'));
+          else resolve(data);
+        };
+        w.postMessage({slot,buffer,module:slot?spu:ppu,rounds:missing?1:256,timeout:missing?500:3000});
+      }
+      start(1);
+      if(!missing)start(2);
+    });
+  }finally{clearTimeout(timer);for(const w of workers)w.terminate();}
+}
+try{
+  if(!crossOriginIsolated)throw Error('Se requieren cabeceras COOP y COEP');
+  const [ppu,spu]=await Promise.all([compile('ppu.wasm'),compile('spu.wasm')]);
+  const r=await test(ppu,spu,false);
+  await test(ppu,spu,true);
+  out.textContent=r.count+' coordenadas coinciden · Dos Workers '+r.ms.toFixed(2)+' ms · Síncrono '+r.serial.toFixed(2)+' ms · Espera limitada verificada';
+  out.dataset.state='pass';
+}catch(err){out.textContent=err.message;out.dataset.state='fail';}
+</script>
+</html>

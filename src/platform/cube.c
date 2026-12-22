@@ -16,6 +16,9 @@ static void vm_write32(uint64_t p,uint32_t v) {
     words[(p-0x90010)/4]=v;
 }
 #endif
+#ifdef PARALLEL_PPU
+__attribute__((import_module("env"),import_name("geometry")))
+#endif
 extern uint32_t geometry_job(uint32_t,const uint32_t *,uint32_t *);
 // Lifter hook for the private geometry request only, not a PS3 syscall.
 static void lv2_syscall(ppu_context *ctx) {
