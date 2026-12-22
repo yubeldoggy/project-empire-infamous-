@@ -144,9 +144,9 @@ En Chrome se usa el mismo compare con el JSON generado. La referencia C solo adm
 
 ## PE-031 · Consulta de frecuencia LV2
 
-Ejecutar `python3 tools/build_lv2.py --build` en Ubuntu aislado con el ZIP de PS3Recomp 0.20.0 verificado por build_pe001. El generador extrae temporalmente la función sys_time_get_timebase_frequency sin modificar y utiliza las cabeceras originales de registro y despacho. Conserva LICENSE junto al WASM local. El adaptador inicializa r11 y traduce sc y blr. Solo se registra la llamada 147. La alternativa usa LV2_SYSCALL_MAX y nunca indexa una entrada sin registrar. El adaptador controla r2, r13, r11 y LR.
+Ejecutar `python3 tools/build_lv2.py --build` en Ubuntu aislado con el ZIP de PS3Recomp 0.20.0 verificado por build_pe001. El generador extrae temporalmente la función sys_time_get_timebase_frequency sin modificar y utiliza las cabeceras originales de registro y despacho. Conserva LICENSE junto al WASM local. El adaptador inicializa r11 y traduce sc y blr. La prueba probe selecciona la llamada 147 o el error de rango. La alternativa usa LV2_SYSCALL_MAX y nunca indexa una entrada sin registrar. El adaptador controla r2, r13, r11 y LR.
 
-Servir solo build/pe031 en la interfaz local con `python3 -m http.server 8097 --bind 127.0.0.1 --directory build/pe031`. Abrir http://127.0.0.1:8097/ y comprobar en la consola del navegador. Detener el servidor al terminar.
+Servir solo build/pe031 en la interfaz local con `python3 -m http.server 8097 --bind 127.0.0.1 --directory build/pe031`. Abrir http://127.0.0.1:8097/ para ejecutar el diagnóstico integrado. La consulta de frecuencia aislada también se puede comprobar en la consola. Detener el servidor al terminar.
 
 ```js
 const mod = await WebAssembly.compile(await (await fetch('./lv2.wasm')).arrayBuffer());
@@ -158,3 +158,11 @@ if (results.join() !== '79800000,-2147418109,79800000') throw Error('Diferencia 
 ```
 
 La frecuencia es una constante del runtime. No mide el reloj del equipo. CELL_ENOSYS se devuelve con extensión de signo. Este ensayo no integra el envoltorio de arranque de ppu_loader.cpp, la tabla completa, temporizadores activos ni planificación de hilos. No cambia el protocolo privado de PE-015.
+
+### Hora controlada e integración PET2
+
+El mismo generador extrae temporalmente sys_time_get_current_time y sys_ppu_thread_get_id del ZIP verificado. La cabecera fijada define la hora como 145 y la cancelación de eventos como 132, pese al comentario de colisión en sys_timer.c. Una aserción comprueba esos identificadores distintos. El reloj se sustituye por una muestra determinista de 1700000000 segundos y 999999999 ns. El rechazo de 1000000000 ns pertenece al adaptador. La consulta de hilo usa directamente la función HLE de sysPrxForUser con un contexto sintético. Se verifica el ID 7 y el valor especial 0x7ffffffe para un contexto sin registrar. No se resuelve un NID real.
+
+El módulo integrado importa únicamente store32 y store64. Chrome carga PET2 y comprueba longitud y bytes frente a la secuencia traducida previamente. El despachador entra por el OPD y suministra r2 y r13. El adaptador escribe primero el ID del hilo mediante HLE. Después, nueve instrucciones PPU preparan los punteros desde r2, invocan 145, guardan el estado en r6, invocan 147 y escriben la frecuencia. Se comprueban LR, r2, r13, r6, r11 y r3. Las escrituras big-endian de segundos, nanosegundos, ID y frecuencia ocupan 28 bytes desde 0x20030. Una página de solo lectura debe impedir la primera escritura y un byte de código alterado debe impedir la ejecución.
+
+GCC verifica los mismos valores de salida en un adaptador local sin cargar el ELF. La carga PET2 y los permisos de memoria se prueban en Chrome. La secuencia es fija y no ejecuta binarios externos.

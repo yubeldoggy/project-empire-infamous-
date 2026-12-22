@@ -268,3 +268,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_lv2.py --build` en Ubuntu aislado y `node build/check-lv2.cjs` (control temporal en Chrome 159.0.8154.110) produjeron 79800000, -2147418109 y 79800000. El módulo WASM no importó funciones ni memoria externas. [Reproducción y límites](PAGED_MEMORY.md).
 - Integración PE-030 y PE-031 con `python tools/check.py` aprobada, 33 Python y 228 Node. `git diff --check` sin errores. Los ensayos nativos y de Chrome son independientes de la suite.
+
+## PE-031 · Hora, identificación de hilo y ejecución desde PET2
+
+- Primera fase con `python3 tools/build_lv2.py --build` en Ubuntu aislado y `node build/check-clock.cjs` (temporal, Chrome 159.0.8154.110). GCC y Chrome verificaron hora controlada, ID 7, contexto sin registrar, rechazo de nanosegundos inválidos y recuperación tras CELL_ENOSYS.
+- Segunda compilación con la secuencia integrada. GCC validó salidas y registros. `node build/check-integrated.cjs` abrió el diagnóstico de build/pe031 en Chrome. Pasaron nueve instrucciones, llamadas 145 y 147, escritura de 28 bytes, rechazo de código alterado y página de solo lectura. La identificación HLE se ejecutó antes de la secuencia PPU. [Reproducción y límites](PAGED_MEMORY.md).
+- `python tools/check.py` aprobó 33 pruebas Python y 228 Node. Los ensayos GCC y Chrome son adicionales. `git diff --check` sin errores.

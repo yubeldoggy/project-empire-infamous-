@@ -66,7 +66,7 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-028 | ChatGPT | Integración sintética | Hecho en Node; Worker real pasa a PE-012 |
 | PE-029 | ChatGPT | Preflight, empaquetado privado y handoff | Hecho: manifiesto explícito y criterios por gate |
 | PE-030 | Codex | Loader y memoria real | [Cargador sintético y memoria por páginas](PAGED_MEMORY.md) probados en Chrome y Edge. OPD/TOC/TLS sintéticos probados. PET3 y seguimiento de escrituras por intervalo probados. GCC y Chrome coinciden en 32 campos PET2/PET3. Pendiente cargador real |
-| PE-031 | Codex | Syscalls y scheduler real | [Consulta 147 y error de rango en GCC y Chrome](PAGED_MEMORY.md). Pendientes integración del arranque, sincronización y sustitución de servicios privados |
+| PE-031 | Codex | Syscalls y scheduler real | [PET2 con PPU traducida, LV2 145 y 147 e identificación de hilo HLE en Chrome](PAGED_MEMORY.md). Pendientes integración del arranque, sincronización y sustitución de servicios privados |
 | PE-032 | Claude | Auditoría de hilos, servicios y transporte | Pendiente D: matriz de semántica, carreras y casos reproducibles |
 | PE-033 | Codex | VFS y persistencia real | [Lectura por bloques e historial de informes](STORAGE_FIXTURE.md) probados. 11 índices PSARC validados y lectura parcial con caché sintética probada. Pendientes conexión al runtime y partidas reales. |
 | PE-034 | Claude | GPU, recursos, rendimiento | Pendiente E: revisar shaders, memoria, streaming y medir cuellos de botella |

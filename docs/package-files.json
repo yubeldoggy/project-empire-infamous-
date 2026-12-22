@@ -95,6 +95,7 @@
   "tools/build_chain.py",
   "tools/build_lv2.py",
   "tools/chain.html",
+  "tools/lv2.html",
   "tools/elf_compare.mjs",
   "tools/compare-ppu.mjs",
   "tools/build_wasm.py",

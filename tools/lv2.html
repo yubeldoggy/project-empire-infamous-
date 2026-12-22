@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · Diagnóstico LV2</title>
+<style>
+body{background:#10151c;color:#e6edf5;font:17px/1.6 system-ui;margin:8vh auto;padding:1rem;max-width:45rem}
+small,a{color:#a2e5dc}output{display:block;background:#17212c;padding:1.2rem;border-radius:.7rem}
+output[data-state=fail]{color:#fda4af}
+</style>
+<small>PROJECT EMPIRE · PE-031</small>
+<h1>ELF → PPU → LV2</h1>
+<output role="status">Verificando memoria y registros…</output>
+<p>Diagnóstico sintético con reloj controlado. <a href="./LICENSE">Licencia de PS3Recomp</a></p>
+<script type="module">
+const out=document.querySelector('output');
+function check(ok,msg){if(!ok)throw Error(msg);}
+try{
+  const {contextImage}=await import('./elf-probe.mjs');
+  const {loadSyntheticElf}=await import('./elf-loader.mjs');
+  const {Dispatcher}=await import('./dispatch.mjs');
+  async function compile(name,expected){
+    const mod=await WebAssembly.compile(await (await fetch(name,{cache:'no-store'})).arrayBuffer());
+    const imports=WebAssembly.Module.imports(mod).map(x=>[x.module,x.name,x.kind].join('.'));
+    check(imports.sort().join()===expected,'Importaciones inesperadas');
+    return mod;
+  }
+  const {exports:s}=await WebAssembly.instantiate(await compile('lv2.wasm',''),{});
+  s._initialize?.();
+  const words=()=>[0,1,2].map(i=>s.result_word(i)).join();
+  check([0,1,0].map(i=>s.probe(i)).join()==='79800000,-2147418109,79800000','Error de despacho');
+  check(!s.services(1700000000,999999999,7) && words()==='1700000000,999999999,7' &&
+    s.services(1,1000000000,8)===-1 && !s.services(0,0,0) && words()==='0,0,2147483646','Error de servicios');
+  const mod=await compile('integrated.wasm','env.store32.function,env.store64.function');
+  async function run(mode){
+    const bytes=contextImage(), view=new DataView(bytes.buffer);
+    const code=[0x38620020,0x38820028,0x39600091,0x44000002,0x38c30000,
+      0x39600093,0x44000002,0x90620038,0x4e800020];
+    code.forEach((word,i)=>view.setUint32(256+4*i,word));
+    view.setBigUint64(96,BigInt(4*code.length));
+    if(mode==='changed')bytes[256]^=1;
+    const image=loadSyntheticElf(bytes), {memory:m}=image;
+    try{
+      const thread=image.createThread(0), dispatcher=new Dispatcher(m);
+      const {exports:e}=await WebAssembly.instantiate(mod,{env:{
+        store64(p,v){
+          check([0x20030,0x20038,0x20040].includes(p),'Destino de 64 bits');
+          const data=new Uint8Array(8);
+          new DataView(data.buffer).setBigUint64(0,v);
+          m.write(p,data);
+        },
+        store32(p,v){check(p===0x20048n,'Destino de 32 bits');m.write32(Number(p),v>>>0);}
+      }});
+      e._initialize?.();
+      const loaded=m.read(image.code,4*code.length);
+      check(loaded.every((v,i)=>v===e.code_byte(i)) && e.code_byte(loaded.length)===256,'ELF alterado');
+      dispatcher.register(image.code,({registers:r})=>e.integrated(r[2],r[13],7,1700000000,999999999));
+      if(mode==='readonly')m.protect(0x20000,'r');
+      let result;
+      try{result=dispatcher.call(image.code,0,thread);}
+      catch(error){
+        if(mode!=='readonly'||error.message!=='permission denied')throw error;
+        check(!dispatcher.depth && !m.read(0x20030,28).some(Boolean),'Escritura parcial');
+        return;
+      }
+      const data=new DataView(m.read(0x20030,28).buffer);
+      check(mode==='normal' && result===79800000 && !dispatcher.depth &&
+        data.getBigUint64(0)===1700000000n && data.getBigUint64(8)===999999999n &&
+        data.getBigUint64(16)===7n && data.getUint32(24)===result &&
+        m.read32(thread.toc)===41 && m.read32(thread.tls)===1,'Memoria incorrecta');
+    }finally{m.releaseAll();}
+  }
+  await run('normal');
+  await run('readonly');
+  try{await run('changed');throw Error('Código aceptado');}
+  catch(error){if(error.message!=='ELF alterado')throw error;}
+  out.textContent='9 instrucciones PPU · LV2 145 y 147 · 79.800.000 Hz · hilo 7 · dos rechazos verificados';
+  out.dataset.state='pass';
+}catch(error){out.textContent=error.message;out.dataset.state='fail';}
+</script>
+</html>
