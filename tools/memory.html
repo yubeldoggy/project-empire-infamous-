@@ -10,35 +10,16 @@
 const out=document.querySelector('output');
 function check(ok,msg){if(!ok)throw Error(msg);}
 try{
-  const {VirtualMemory,PAGE}=await import('./virtual-memory.mjs');
+  const {loadProgram}=await import('./ppc-elf.mjs');
   const {Dispatcher}=await import('./dispatch.mjs');
   const get=async name=>(await fetch(name,{cache:'no-store'})).arrayBuffer();
-  const elf=new DataView(await get('demo.elf'));
-  const u=p=>elf.getUint32(p), wide=p=>Number(elf.getBigUint64(p));
-  const entry=wide(24);
-  check(u(0)===0x7f454c46 && u(4)>>>8===0x020201 && u(16)===0x20015 && u(20)===1 &&
-    wide(32)===64 && elf.getUint16(52)===64 && elf.getUint16(54)===56 &&
-    elf.getUint16(56)===2,'Formato ELF inválido');
-  check(entry===0x10000,'Entrada inválida');
   const mod=await WebAssembly.compile(await get('demo.wasm'));
   check(WebAssembly.Module.imports(mod).map(i=>i.module+'.'+i.name).join()==='env.event32','Importaciones inesperadas');
-  const m=new VirtualMemory(), base=0x10010000;
+  const {memory:m,entry,thread,code,data}=loadProgram(await get('demo.elf')), base=0x10010000;
   try{
-    // Only the two PT_LOAD records produced by demo.ld are supported.
-    function load(p,flags,address,fileSize,size,mode){
-      const offset=wide(p+8);
-      check(u(p)===1 && u(p+4)===flags && wide(p+16)===address &&
-        wide(p+32)===fileSize && wide(p+40)===size && wide(p+48)===PAGE &&
-        offset===address && offset<=elf.byteLength-fileSize,'Segmento inválido');
-      m.map(address,PAGE);
-      m.write(address,new Uint8Array(elf.buffer,offset,fileSize));
-      m.sealPage(address,[{start:0,end:size,mode}]);
-    }
-    load(64,5,entry,84,84,'rx');
-    load(120,6,0x20000,8,64,'rw');
-    const thread={toc:m.read32(0x20000),tls:0x10f00000}, dispatcher=new Dispatcher(m);
-    check(thread.toc===0x20010 && !m.read(0x20004,60).some(Boolean),'Datos iniciales inválidos');
-    m.map(thread.tls,PAGE,'rw','tls');
+    const dispatcher=new Dispatcher(m);
+    check(entry===0x10000 && code.address===entry && code.length===84,'Entrada inválida');
+    check(thread.toc===0x20010 && data.size===64 && !m.read(0x20004,60).some(Boolean),'Datos iniciales inválidos');
     const {exports:e}=await WebAssembly.instantiate(mod,{env:{event32(op,p,v){
       if(op===0)m.map(p,v);
       else if(op===1)m.write32(p,v>>>0);
@@ -55,7 +36,7 @@ try{
     }}});
     e._initialize?.();
     check(m.read(entry,84).every((v,i)=>e.code_byte(i)===v) && e.code_byte(84)===256,'Código ELF distinto');
-    dispatcher.register(entry,({registers:r})=>e.run_demo(r[2],r[13]));
+    dispatcher.register(entry,({registers:r})=>e.run_demo(r[2],r[13],thread.stack));
     const initial=m.stats;
     for(let i=0;i<2;i++){
       m.write32(thread.toc+36,0);

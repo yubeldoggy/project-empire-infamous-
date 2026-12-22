@@ -42,15 +42,16 @@ SECTIONS {
 }
 ''')
     run('ld.lld-15','-m','elf64ppc','-T','demo.ld','demo.o','-o','demo.elf')
+    (work/'file.ld').write_text((work/'demo.ld').read_text().replace(
+        '0x10000','0x40000').replace('0x20000','0x60000'))
+    run('clang-15','--target=powerpc64-linux-gnu','-c',str(platform/'file_demo.s'),'-o','file.o')
+    run('ld.lld-15','-m','elf64ppc','-T','file.ld','file.o','-o','file.elf')
     elf = (work/'demo.elf').read_bytes()
     if elf[:7]!=b'\x7fELF\x02\x02\x01' or struct.unpack_from('>HHIQ',elf,16)!=(2,21,1,65536):
         raise ValueError('Unexpected PPC64 ELF')
     table = struct.unpack_from('>Q',elf,32)[0]
     stride,count = struct.unpack_from('>HH',elf,54)
     segments = [struct.unpack_from('>II6Q',elf,table+i*stride) for i in range(count)]
-    if segments != [(1,5,65536,65536,65536,84,84,65536),
-                    (1,6,131072,131072,131072,8,64,65536)]:
-        raise ValueError('Unexpected demo.ld segment layout')
     segment, = [s for s in segments if s[:2]==(1,5) and s[3]==65536]
     code = elf[segment[2]:segment[2]+segment[5]]
     if len(code)!=84:
@@ -71,9 +72,9 @@ SECTIONS {
         '-sEXPORTED_FUNCTIONS=["_run_demo","_code_byte"]','-o','demo.wasm')
     output = ROOT/'build/pe031-memory'
     output.mkdir(exist_ok=True,parents=True)
-    for name in ('demo.elf','demo.wasm','LICENSE'):
+    for name in ('demo.elf','file.elf','demo.wasm','LICENSE'):
         shutil.copyfile(work/name,output/name)
-    for name in ('virtual-memory','dispatch'):
+    for name in ('virtual-memory','dispatch','ppc-elf'):
         shutil.copyfile(ROOT/f'web/{name}.mjs',output/f'{name}.mjs')
     shutil.copyfile(ROOT/'tools/memory.html',output/'index.html')
 

@@ -100,7 +100,7 @@ uint32_t code_byte(uint32_t i) {
     };
     return i<sizeof code ? code[i] : 256;
 }
-uint32_t run_demo(uint32_t toc,uint32_t tls) {
+uint32_t run_demo(uint32_t toc,uint32_t tls,uint32_t stack) {
     CHECK(toc==0x20010 && tls==0x10f00000 && !s_total_allocated);
     sys_memory_set_image_query(reserved);
     lv2_syscall_register(&table,SYS_MEMORY_ALLOCATE,sys_memory_allocate);
@@ -131,12 +131,13 @@ uint32_t run_demo(uint32_t toc,uint32_t tls) {
     c.gpr[3]=BASE;
     lv2_syscall(&c);
     CHECK(load_word(large+LARGE-4)==99);
+    c.gpr[1]=stack;
     c.gpr[2]=toc;
     c.gpr[13]=tls;
     c.lr=0x11040;
     result=0;
     entry(&c);
-    CHECK(c.lr==0x11040 && c.gpr[2]==toc && c.gpr[13]==tls && c.gpr[8]==42 && result==42);
+    CHECK(c.gpr[1]==0x3000ff80 && c.lr==0x11040 && c.gpr[2]==toc && c.gpr[13]==tls && c.gpr[8]==42 && result==42);
     CHECK(load_word(0x20030)==BASE && load_word(large+LARGE-4)==99);
     c.gpr[11]=SYS_MEMORY_FREE;
     c.gpr[3]=large;
@@ -149,7 +150,7 @@ uint32_t run_demo(uint32_t toc,uint32_t tls) {
 }
 #ifndef __EMSCRIPTEN__
 int main(void) {
-    for(int i=0;i<2;i++) CHECK(run_demo(0x20010,0x10f00000)==42);
+    for(int i=0;i<2;i++) CHECK(run_demo(0x20010,0x10f00000,0x3000ff80)==42);
     puts("GCC: 2 x 42");
 }
 #endif

@@ -287,3 +287,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - La primera carga directa rechazó el segmento RW de 8/68 bytes frente a los 4/64 previstos. LLD alineó .branch_lt a 8 bytes. Se declararon el relleno y BSS explícitos, con validación de ambos PT_LOAD al enlazar.
 - Nueva compilación con GCC (dos resultados 42) y `node build/check-direct.cjs` (control temporal de Chrome). Dos ejecuciones directas sin PET2 con resultado 42 y memoria devuelta. Se rechazaron seis alteraciones de código, entrada, permisos RX y RW, tamaño y TOC. [Reproducción y alcance](PAGED_MEMORY.md).
 - `python tools/check.py` aprobó 33 pruebas Python y 228 Node. `git diff --check` sin errores.
+
+## PE-030 · Carga ELF de dos programas propios
+
+- `python3 tools/build_memory.py --build` en Ubuntu aislado generó demo.elf y file.elf. Node cargó entradas 0x10000 y 0x40000 con código de 84 y 72 bytes y datos de 64 y 184 bytes. Rechazó seis mutaciones de entrada, permisos, solapamiento, tamaño y desplazamiento.
+- `node build/check-files.cjs` temporal en Chrome comprobó dos ejecuciones del programa de memoria y rechazo de código alterado. El segundo programa solo se cargó en esta fase.
