@@ -78,7 +78,7 @@ SECTIONS {
     data = file_elf[text[2]:text[2]+text[5]]
     fn = PPULifter().lift_function(disassemble_bytes(data,pc),pc,pc+len(data))
     body = '\n'.join(fn.body_lines)
-    if fn.fallthrough_to or body.count('lv2_syscall(ctx);')!=3:
+    if fn.fallthrough_to or body.count('lv2_syscall(ctx);')!=7:
         raise ValueError('Unexpected file program')
     (work/'file.inc').write_text(body)
     (work/'file_bytes.inc').write_text(','.join(map(str,data)))

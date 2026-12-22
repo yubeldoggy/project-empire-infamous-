@@ -47,9 +47,15 @@ try{
     }
   }finally{m.releaseAll();}
   out.textContent='Dos ejecuciones · resultado 42 · 64 KiB y 1 MiB simultáneos · memoria liberada';
-  const {runFiles}=await import('./file-run.mjs');
-  await runFiles(get);
-  out.textContent+=' · file.elf leyó EMPI y cerró el archivo';
+  const worker=new Worker('./file-run.mjs',{type:'module'});
+  try{
+    await new Promise((resolve,reject)=>{
+      worker.onmessage=({data})=>data.ok?resolve():reject(Error(data.error));
+      worker.onerror=event=>reject(Error(event.message));
+      worker.postMessage('run');
+    });
+  }finally{worker.terminate();}
+  out.textContent+=' · file.elf leyó EMPI y TAIL con dos descriptores';
   out.dataset.state='pass';
 }catch(err){out.textContent=err.message;out.dataset.state='fail';}
 </script>

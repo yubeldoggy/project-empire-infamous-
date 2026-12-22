@@ -297,3 +297,7 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_memory.py --build` en Ubuntu aislado y `node build/check-files.cjs` temporal en Chrome 159.0.8154.110. demo.elf devolvió 42 dos veces y file.elf leyó EMPI con las llamadas 801, 802 y 804. Se verificaron archivo ausente y descriptor cerrado. [Límites y reproducción](STORAGE_FIXTURE.md).
 - Node ejecutó runFiles con los resultados locales y rechazó una instrucción modificada en una copia de file.elf. `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores.
+
+## PE-033 · Lectura PPU bajo demanda
+
+- `python3 tools/build_memory.py --build` en Ubuntu aislado y `node build/check-files.cjs` temporal en Chrome 159.0.8154.110 verificaron dos descriptores, siete llamadas PPU, lectura parcial, archivos ausentes y cierre. Tras actualizar file-run.mjs se repitió Chrome para comprobar dos bloques de 65.536 y 4 bytes y los tres orígenes de seek.

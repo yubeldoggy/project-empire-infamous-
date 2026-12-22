@@ -28,10 +28,13 @@ export class ReadOnlyVFS {
     return blob;
   }
   stat(path) { return {path:canonicalPath(path), size:this.#get(path).size}; }
-  async read(path, offset, length) {
+  slice(path, offset, length) {
     const blob = this.#get(path);
     if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 || length > MAX_READ || offset > blob.size || length > blob.size - offset) throw new RangeError('Invalid read range');
-    const bytes = new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer());
+    return blob.slice(offset, offset + length);
+  }
+  async read(path, offset, length) {
+    const bytes = new Uint8Array(await this.slice(path,offset,length).arrayBuffer());
     if (bytes.length !== length) throw new Error('Short read');
     return bytes;
   }
