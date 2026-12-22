@@ -16,8 +16,8 @@ h1{line-height:1.15}output[data-state=fail]{color:#fda4af}
 <script type="module">
 const out=document.querySelector('output');
 try{
-  const {runChain}=await import('./ppu-chain.mjs');
-  const {code,cases}=await (await fetch('./reference.json',{cache:'no-store'})).json();
+  const {runChain,runIndirect}=await import('./ppu-chain.mjs');
+  const {code,cases,calls}=await (await fetch('./reference.json',{cache:'no-store'})).json();
   const module=await WebAssembly.compile(await (await fetch('./chain.wasm',{cache:'no-store'})).arrayBuffer());
   if(cases.length!==4)throw Error('Referencia incompleta');
   for(const [i,row] of cases.entries()){
@@ -26,7 +26,8 @@ try{
   }
   for(const mode of ['missing','stale','depth','readonly'])
     await runChain(module,code,cases[0],mode);
-  out.textContent='4/4 resultados coincidentes · 4/4 fallos controlados';
+  const total=await runIndirect(module,code,calls);
+  out.textContent='4 llamadas directas y '+total+' indirectas coinciden con GCC · 7 fallos controlados';
   out.dataset.state='pass';
 }catch(error){out.textContent=error.message;out.dataset.state='fail';}
 </script>

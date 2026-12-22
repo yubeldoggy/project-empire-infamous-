@@ -1,6 +1,7 @@
 import {contextImage} from './elf-probe.mjs';
 import {loadSyntheticElf} from './elf-loader.mjs';
 import {Dispatcher} from './dispatch.mjs';
+import {createServices,SERVICE} from './service-fixture.mjs';
 
 const targets=[0x10000,0x10020,0x10040];
 function check(ok,message){
@@ -8,7 +9,7 @@ function check(ok,message){
 }
 
 export function chainImage(code,input,tls){
-  check(code.length===76,'Longitud de código no válida');
+  check([76,172].includes(code.length),'Longitud de código no válida');
   const bytes=contextImage(), view=new DataView(bytes.buffer);
   view.setBigUint64(64+32,BigInt(code.length)); // PT_LOAD p_filesz, keep p_memsz page-aligned
   bytes.set(code,256);
@@ -22,10 +23,14 @@ function address(value){
   return Number(value);
 }
 
-export async function runChain(module,code,row,mode='normal'){
+function verifyImports(module){
   const imports=WebAssembly.Module.imports(module).map(x=>[x.module,x.name,x.kind].join('.'));
-  check(imports.sort().join() === 'env.dispatch.function,env.read32.function,env.write32.function',
+  check(imports.sort().join() === 'env.dispatch.function,env.read32.function,env.service.function,env.write32.function',
     'Importaciones no previstas');
+}
+
+export async function runChain(module,code,row,mode='normal'){
+  verifyImports(module);
   const [input,tls,output,...native]=row;
   const image=loadSyntheticElf(chainImage(code,input,tls));
   const {memory}=image, dispatcher=new Dispatcher(memory,mode==='depth'?2:3);
@@ -33,13 +38,14 @@ export async function runChain(module,code,row,mode='normal'){
   try{
     const context=image.createThread(0);
     const instance=await WebAssembly.instantiate(module,{env:{
+      service:()=>{throw Error('Servicio inesperado');},
       read32:ptr=>memory.read32(address(ptr)),
       write32:(ptr,value)=>memory.write32(address(ptr),value>>>0),
       dispatch:pc=>{dispatcher.call(pc);}
     }});
     const e=instance.exports;
     e._initialize?.();
-    check(memory.read(image.code,76).every((v,i)=>v===e.chain_byte(i)),'Código ELF distinto del módulo');
+    check(memory.read(image.code,code.length).every((v,i)=>v===e.chain_byte(i)),'Código ELF distinto del módulo');
     for(const pc of targets){
       if(mode==='missing' && pc===targets[2]) continue;
       dispatcher.register(pc,frame=>{
@@ -77,5 +83,80 @@ export async function runChain(module,code,row,mode='normal'){
       memory.read32(context.toc+4)===output && memory.read32(context.toc)===input &&
       memory.read32(context.tls)===tls,'Memoria distinta');
     return {mode,result,path};
+  }finally{memory.releaseAll();}
+}
+
+export async function runIndirect(module,code,calls){
+  verifyImports(module);
+  check(code.length===172,'ELF incompleto');
+  const bytes=chainImage(code,41,1), entry=0x10060, allowed=[0x10080,0x100a0];
+  new DataView(bytes.buffer).setUint32(0x200,entry);
+  const image=loadSyntheticElf(bytes), {memory}=image;
+  try{
+    const context=image.createThread(0), slot=context.toc+4;
+    const dispatcher=new Dispatcher(memory,2);
+    const services=createServices({
+      read:p=>BigInt(memory.read32(p)),
+      write:(p,n,v)=>memory.write32(p,Number(v))
+    },()=>1234n);
+    let pending=false, count=0;
+    function service(id,ptr,value){
+      check(dispatcher.depth===2 && allowed.includes(dispatcher.current.pc),'Servicio fuera de contexto');
+      count++;
+      // Single synthetic thread and a nonblocking, consumable signal.
+      if(id===4) return 7;
+      if(id===5){pending=true;return 0;}
+      if(id===6){
+        if(!pending)return -3;
+        pending=false;
+        return 0;
+      }
+      const args=[];
+      if(id===SERVICE.READ_WORD || id===SERVICE.WRITE_WORD){
+        if((ptr>>>0)!==slot)return -2;
+        args.push(BigInt(slot));
+        if(id===SERVICE.WRITE_WORD)args.push(BigInt(value>>>0));
+      }
+      const result=services.dispatch(id,args);
+      if(!result.ok && result.code==='unsupported')return -1;
+      check(result.ok,'Fallo de servicio');
+      return Number(result.value);
+    }
+    const {exports:e}=await WebAssembly.instantiate(module,{env:{
+      service,read32:p=>memory.read32(address(p)),
+      write32:()=>{throw Error('Escritura inesperada');},
+      dispatch:pc=>{
+        check(allowed.includes(pc),'Destino indirecto denegado');
+        check(dispatcher.current.pc===entry && e.chain_reg(32)===0x10070n,'Enlace indirecto incorrecto');
+        dispatcher.call(pc);
+      }
+    }});
+    e._initialize?.();
+    check(image.code===entry && memory.read(targets[0],code.length).every((v,i)=>v===e.chain_byte(i)),
+      'Código ELF distinto del módulo');
+    for(const pc of [entry,...allowed])dispatcher.register(pc,()=>e.chain_call(pc)>>>0);
+    function invoke(target,id,bad=false){
+      memory.write32(context.toc+8,target);
+      e.chain_init(context.toc,context.tls);
+      e.chain_request(id,slot+Number(bad),bad?0:0xdeadbeef);
+      return dispatcher.call(entry,0,context);
+    }
+    const word=0xdeadbeef;
+    const vectors=[[1,1234],[4,7],[3,0],[2,word],[6,-3],[5,0],[6,0],[6,-3],[99,-1],[3,-2,true],[2,word]];
+    check(calls.length===vectors.length,'Referencia indirecta incompleta');
+    for(const [i,[id,expected,bad]] of vectors.entries()){
+      const target=allowed[i%2], result=invoke(target,id,bad);
+      check(result===(expected>>>0) && result===calls[i][0] && count===i+1 &&
+        memory.read32(slot)===calls[i][1] && calls[i][1]===(i<2?0:word),'Servicio distinto en caso '+i);
+      check(dispatcher.depth===0 && e.chain_reg(32)===0x11040n && e.chain_reg(33)===BigInt(target) &&
+        e.chain_reg(11)===BigInt(1+i%2) && e.chain_reg(2)===BigInt(context.toc) &&
+        e.chain_reg(13)===BigInt(context.tls),'Contexto indirecto incorrecto');
+    }
+    for(const target of [entry,0x10081,slot]){
+      try{invoke(target,3);throw Error('Destino aceptado');}
+      catch(error){if(error.message!=='Destino indirecto denegado')throw error;}
+      check(!dispatcher.depth && count===vectors.length && memory.read32(slot)===word,'Efecto inesperado');
+    }
+    return vectors.length;
   }finally{memory.releaseAll();}
 }

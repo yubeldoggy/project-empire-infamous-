@@ -29,7 +29,7 @@
 | ID | Responsable | Tarea | Aceptación | Estado |
 |---|---|---|---|---|
 | PE-014 | ChatGPT | Sonda PPU/SPU upstream | Nativo, WASM base, SIMD habilitado y oráculo | Hecho; 3.675 casos |
-| PE-015 | Codex | Baseline de despacho upstream y spike compatible WASM | Profundidad, destino ausente, registro e invalidación, restauración de contexto | [Tres funciones traducidas con ELF PET2 y memoria virtual](PAGED_MEMORY.md). Cuatro vectores coinciden. Pendiente despacho indirecto y trampolín del runtime. |
+| PE-015 | Codex | Baseline de despacho upstream y spike compatible WASM | Profundidad, destino ausente, registro e invalidación, restauración de contexto | [Despacho directo e indirecto con ELF PET2](PAGED_MEMORY.md). Coinciden 4 casos directos y 11 indirectos con servicios privados. Pendiente trampolín del runtime. |
 | PE-016 | Claude | Revisar sonda CPU y plan FP/DMA/SIMD | Matriz de cobertura, riesgos y nuevas pruebas con rutas | Pendiente, solo revisión |
 
 ## Audio (0.0.10)

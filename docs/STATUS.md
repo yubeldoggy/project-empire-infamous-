@@ -241,3 +241,9 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_chain.py --build` en Ubuntu aislado. El primer enlace de Emscripten rechazó las tres importaciones. Se declararon para el enlace y se verifica su lista exacta al instanciar. El primer ELF escribió la longitud en p_memsz y el cargador lo rechazó. Se corrigió el generador para modificar p_filesz sin relajar la validación.
 - Node y `node build/check-chain.cjs` (prueba temporal de Chrome 159.0.8154.110) verificaron cuatro resultados nativos y cuatro rechazos controlados. Chrome rechazó además una instrucción alterada en memoria. [Alcance y reproducción](PAGED_MEMORY.md).
 - `python tools/check.py` pasó 33 pruebas Python y 228 Node. Los artefactos quedaron en build/pe015, fuera de Git. Sin datos comerciales.
+
+## PE-015 · Llamadas indirectas con servicios privados
+
+- `python3 tools/build_chain.py --build` en Ubuntu aislado generó la referencia GCC y el módulo WASM. Tras completar la interfaz se copiaron el HTML y el módulo JS actualizados a build/pe015.
+- `node build/check-calls.cjs` (control temporal en Chrome 159.0.8154.110) confirmó 4 casos directos, 11 indirectos, 7 rechazos y la detección adicional de un byte ELF alterado. [Alcance y reproducción](PAGED_MEMORY.md).
+- `python tools/check.py` pasó 33 pruebas Python y 228 Node. Solo instrucciones sintéticas. Sin prueba de LV2 ni de arranque comercial.
