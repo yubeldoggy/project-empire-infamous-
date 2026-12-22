@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Project Empire · DMA</title>
+<style>body{background:#081321;color:#def;font:18px system-ui;margin:8vh auto;max-width:44rem;padding:1rem}output,a{color:#69ebd3}</style>
+<h1>SPU · Transferencias DMA</h1>
+<output role="status">Comparando resultados…</output>
+<p>Una SPU aislada · GET de 32 bytes · Suma y XOR · PUT de 16 bytes</p>
+<a href="./LICENSE">Licencia de PS3Recomp</a>
+<script type="module">
+const out=document.querySelector('output');
+try{
+  const mod=await WebAssembly.compile(await (await fetch('dma.wasm',{cache:'no-store'})).arrayBuffer());
+  if(WebAssembly.Module.imports(mod).length)throw Error('Importaciones inesperadas');
+  const {exports:e}=await WebAssembly.instantiate(mod,{});
+  e._initialize?.();
+  for(const seed of [0,0xffffffff,0x12345678]){
+    const code=e.transfer(seed);
+    if(code)throw Error('Fallo DMA '+code);
+    for(let i=0;i<4;i++){
+      const b=i*7+1, expected=((seed+i+b)^b)>>>0;
+      if((e.lane(i)>>>0)!==expected)throw Error('Resultado distinto en componente '+i);
+    }
+  }
+  out.textContent='12 resultados vectoriales verificados · 2 límites comprobados';
+  out.dataset.state='pass';
+}catch(err){out.textContent=err.message;out.dataset.state='fail';}
+</script>
+</html>

@@ -321,3 +321,11 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - Se cotejaron SET_COLOR_CLEAR_VALUE, CLEAR_SURFACE, SET_BEGIN_END y DRAW_ARRAYS con libs/video/rsx_commands.h del ZIP fijado. La PPU escribe nueve palabras big-endian desde TOC+36. El lector fifoPlan existente controla el borrado y el intervalo de dibujo de WebGPU. Los vértices y shaders siguen siendo propios.
 - `python3 tools/build_triangle.py --build` en Ubuntu aislado confirmó dos paquetes de 18 palabras con GCC. `node build/check-rsx.cjs` temporal en Chrome 159.0.8154.110 verificó 283.976 píxeles.
+
+## PE-014 · Transferencia y operaciones de una SPU
+
+- La prueba adicional usa las cabeceras verificadas de PS3Recomp 0.20.0. No modifica la revisión PE-016. Primer enlace fallido por dependencias de memoria, vigilancia y sincronización. Se aislaron en el adaptador. Usa memoria preasignada, desactiva trazas y observadores y sustituye bloqueos y coherencia por funciones sin efecto para una sola SPU. Un intento de paginación provoca un fallo explícito.
+- El primer control negativo devolvió 5. El runtime descarta un PUT de más de 16 KiB con estado cero antes de validar el tamaño y filtra escrituras en la primera página. Se trasladaron las direcciones a la segunda página y se verificó que el rango completo permaneciera intacto. El GET que excede el almacén local devuelve -1.
+- `python3 tools/build_dma.py --build` en Ubuntu aislado pasó GCC y generó WASM. Se añadió la página al generador y se copió en build/pe014-dma. Servir con `python3 -m http.server 8101 --bind 127.0.0.1 --directory build/pe014-dma`, abrir http://127.0.0.1:8101/ y detener con Ctrl+C.
+- `node build/check-dma.cjs` temporal en Chrome 159.0.8154.110 verificó 12 componentes con referencia JS y dos límites. GET de 32 bytes, helpers escalares de suma y XOR de cuatro componentes y PUT de 16 bytes. No hay decodificación de binarios SPU, ejecución concurrente ni prueba de SIMD acelerado.
+- `python tools/check.py` aprobó 33 pruebas Python y 228 Node. `git diff --check` sin errores.
