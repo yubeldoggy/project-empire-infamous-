@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · Cubo PPU</title>
+<style>
+*{box-sizing:border-box}body{background:#080e18;color:#e5effa;font:16px/1.5 system-ui;margin:4vh auto;padding:1rem;max-width:1050px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header,output{font:600 13px monospace;letter-spacing:.1em;color:#69ebd3}
+h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.04em;margin:.45em 0}
+section{position:relative;border:1px solid #273956;border-radius:20px;overflow:hidden;background:linear-gradient(#182a431f 1px,transparent 1px),linear-gradient(90deg,#182a431f 1px,transparent 1px),radial-gradient(ellipse,#233960,#0b1525 75%);background-size:36px 36px,36px 36px,auto}
+canvas{display:block;width:100%;height:clamp(340px,53vh,570px);touch-action:none}
+output{position:absolute;left:22px;top:20px;pointer-events:none}
+output[data-state=fail]{color:#ff9888}
+footer,p{font-size:14px;color:#a7b8d1}a{color:#69ebd3}
+</style>
+<header>PROJECT EMPIRE <span>PPU / WEBGPU</span></header>
+<h1>Cubo interactivo</h1>
+<section><canvas aria-label="Cubo tridimensional con textura"></canvas><output>Iniciando…</output></section>
+<footer><p>8 vértices · 12 triángulos · Textura desde VFS</p><a href="./LICENSE">Licencia de PS3Recomp</a></footer>
+<script type="module" src="./cube.mjs"></script>
+</html>
