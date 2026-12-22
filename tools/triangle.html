@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · PPU y WebGPU</title>
+<style>
+*{box-sizing:border-box}body{background:#080f19;color:#e5effa;font:16px/1.5 system-ui;margin:8vh auto;padding:1rem;max-width:1040px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{font:600 13px monospace;letter-spacing:.13em;color:#66dfcf}
+h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.045em;line-height:1.1;margin-bottom:.4em}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:18px;margin:2rem 0}
+figure{margin:0;background:#121f32;border:1px solid #293953;border-radius:16px;overflow:hidden}
+canvas{display:block;width:100%;height:auto}figcaption{padding:16px 20px;font:14px monospace}
+p,footer{color:#aabbd1}output,a{color:#66dfcf}output[data-state=fail]{color:#ffad8b}
+</style>
+<header>PROJECT EMPIRE <span>PE-006 / WEBGPU</span></header>
+<h1>De la PPU a la pantalla</h1>
+<p>El mismo programa PowerPC64 se ejecuta dos veces. Cada ejecución escribe tres vértices y un color en memoria virtual.</p>
+<main>
+<figure><canvas width="480" height="300"></canvas><figcaption>01 · Desplazamiento 0 px</figcaption></figure>
+<figure><canvas width="480" height="300"></canvas><figcaption>02 · Desplazamiento 120 px</figcaption></figure>
+</main>
+<output role="status">Verificando el programa y los píxeles…</output>
+<footer><p>Diagnóstico sintético · Sin comandos RSX comerciales</p><a href="./LICENSE">Licencia de PS3Recomp</a></footer>
+<script type="module">
+const out=document.querySelector('output');
+function check(ok,msg){if(!ok)throw Error(msg);}
+async function render(device,canvas,packet,d){
+  const ctx=canvas.getContext('webgpu'),format=navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({device,format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+  const vertices=new Float32Array(15);
+  for(let i=0;i<3;i++)vertices.set([packet[1+2*i]/240,packet[2+2*i]/150,packet[7]/255,0.8,packet[8]/255],5*i);
+  const vertex=device.createBuffer({size:60,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});
+  const pixels=device.createBuffer({size:2048*300,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  try{
+    device.queue.writeBuffer(vertex,0,vertices);
+    const shader=device.createShaderModule({code:`
+      struct V { @builtin(position) p:vec4f, @location(0) rgb:vec3f }
+      @vertex fn vs(@location(0) xy:vec2f,@location(1) rgb:vec3f)->V{
+        return V(vec4f(xy,0,1),rgb);
+      }
+      @fragment fn fs(v:V)->@location(0) vec4f{return vec4f(v.rgb,1);}`});
+    const pipeline=await device.createRenderPipelineAsync({layout:'auto',
+      vertex:{module:shader,entryPoint:'vs',buffers:[{arrayStride:20,attributes:[
+        {shaderLocation:0,offset:0,format:'float32x2'},{shaderLocation:1,offset:8,format:'float32x3'}]}]},
+      fragment:{module:shader,entryPoint:'fs',targets:[{format}]}});
+    const target=ctx.getCurrentTexture(),encoder=device.createCommandEncoder();
+    const pass=encoder.beginRenderPass({colorAttachments:[{view:target.createView(),
+      loadOp:'clear',storeOp:'store',clearValue:[12/255,23/255,40/255,1]}]});
+    pass.setPipeline(pipeline);pass.setVertexBuffer(0,vertex);pass.draw(packet[0]);pass.end();
+    encoder.copyTextureToBuffer({texture:target},{buffer:pixels,bytesPerRow:2048},[480,300]);
+    device.queue.submit([encoder.finish()]);
+    await pixels.mapAsync(GPUMapMode.READ);
+    const bytes=new Uint8Array(pixels.getMappedRange());
+    let tested=0;
+    for(let y=0;y<300;y++)for(let x=0;x<480;x++){
+      const dy=y+.5-35, edge=dy*120/210-Math.abs(x+.5-180-d);
+      if(Math.abs(edge)<1 || Math.abs(dy-210)<1)continue;
+      const inside=dy>0 && dy<210 && edge>0;
+      const p=y*2048+x*4, r=format==='bgra8unorm'?2:0;
+      check(bytes[p+r]===(inside?24+d:12) && bytes[p+1]===(inside?204:23) &&
+        bytes[p+2-r]===(inside?128+d:40) && bytes[p+3]===255,'Píxel distinto en '+x+', '+y);
+      tested++;
+    }
+    return tested;
+  }finally{pixels.destroy();vertex.destroy();}
+}
+async function run(){
+  const {loadProgram}=await import('./ppc-elf.mjs');
+  const {Dispatcher}=await import('./dispatch.mjs');
+  const get=async name=>(await fetch(name,{cache:'no-store'})).arrayBuffer();
+  const mod=await WebAssembly.compile(await get('triangle.wasm'));
+  check(WebAssembly.Module.imports(mod).map(i=>i.module+'.'+i.name).join()==='env.write32','Importaciones inesperadas');
+  const adapter=await navigator.gpu?.requestAdapter();
+  check(adapter,'WebGPU no disponible');
+  const device=await adapter.requestDevice();
+  const {entry,thread,memory:m,code}=loadProgram(await get('triangle.elf'));
+  try{
+    const {exports:e}=await WebAssembly.instantiate(mod,{env:{write32:(p,v)=>m.write32(Number(p),v>>>0)}});
+    e._initialize?.();
+    check(entry===0x80000 && code.address===entry && thread.toc===0x90010 &&
+      m.read(entry,code.length).every((v,i)=>v===e.code_byte(i)) && e.code_byte(code.length)===256,'Código distinto');
+    const dispatch=new Dispatcher(m);
+    dispatch.register(entry,({registers:r})=>e.triangle(r[2],r[13],thread.stack,r[3]));
+    let total=0;
+    for(const [i,canvas] of Array.from(document.querySelectorAll('canvas')).entries()){
+      const d=i*120, ptr=dispatch.call(entry,d,thread);
+      const packet=Array.from({length:9},(_,j)=>m.read32(ptr+4*j)|0);
+      check(packet.join()===[3,d-180,-95,d+60,-95,d-60,115,d+24,d+128].join(),'Paquete PPU distinto');
+      total+=await render(device,canvas,packet,d);
+    }
+    out.textContent='Dos dibujos verificados · '+total.toLocaleString('es')+' píxeles comprobados';
+    out.dataset.state='pass';
+  }finally{m.releaseAll();device.destroy();}
+}
+run().catch(err=>{out.textContent=err.message;out.dataset.state='fail';});
+</script>
+</html>

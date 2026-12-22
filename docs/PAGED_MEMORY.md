@@ -176,3 +176,9 @@ Clang 15 y LLD 15 ensamblan y enlazan memory_demo.s como ELF64 PowerPC big-endia
 El adaptador limita las reservas al intervalo [0x10010000, 0x10200000), con respaldo C y reflejo en la memoria virtual JS. La consulta de reservas omite la primera página de gráficos. El diagnóstico solicita 64 KiB y 1 MiB mediante el despachador LV2, escribe en ambas reservas y libera la pequeña. El programa traducido recupera el hueco limpio mediante LV2 348, escribe y lee 42, almacena el resultado en TOC+36 y libera mediante 349. El adaptador comprueba que el último dato de la reserva grande sigue intacto y la libera. Se retira el mapeo JS página por página y se conserva el búfer C para reutilizarlo.
 
 Se comprueban tamaño cero, agotamiento al pedir 2 MiB y doble liberación. Dos ejecuciones en la misma instancia verifican reinicialización, resultado, registros y contabilidad del asignador. Chrome comprueba además que todas las páginas liberadas resulten inaccesibles y que los bytes mapeados y residentes vuelvan al nivel inicial.
+
+## PE-006 · Triángulo desde la PPU
+
+En Ubuntu aislado ejecutar `python3 tools/build_triangle.py --build` con el ZIP fijado. Servir solo el resultado mediante `python3 -m http.server 8099 --bind 127.0.0.1 --directory build/pe006-ppu`, abrir http://127.0.0.1:8099/ en Chrome y detener el servidor al terminar.
+
+El programa propio triangle.elf recibe un desplazamiento en r3 y escribe nueve palabras en memoria virtual desde r2. Incluyen el número de vértices, tres pares XY y dos canales de color. GCC y Chrome comprueban ambos paquetes. El navegador convierte las coordenadas a unidades normalizadas, fija el canal verde y dibuja en dos lienzos WebGPU de 480 por 300. La lectura de la textura comprueba color y fondo frente a la geometría esperada, excluyendo una franja en los bordes para evitar ambigüedad de rasterización. Es un protocolo propio de diagnóstico. No decodifica comandos ni shaders RSX.

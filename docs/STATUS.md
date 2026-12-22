@@ -301,3 +301,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 ## PE-033 · Lectura PPU bajo demanda
 
 - `python3 tools/build_memory.py --build` en Ubuntu aislado y `node build/check-files.cjs` temporal en Chrome 159.0.8154.110 verificaron dos descriptores, siete llamadas PPU, lectura parcial, archivos ausentes y cierre. Tras actualizar file-run.mjs se repitió Chrome para comprobar dos bloques de 65.536 y 4 bytes y los tres orígenes de seek.
+
+## PE-006 · Dos dibujos desde un programa PPC64
+
+- `python3 tools/build_triangle.py --build` en Ubuntu aislado validó dos paquetes de nueve palabras con GCC. `node build/check-triangle.cjs` temporal abrió Chrome 159.0.8154.110 y comprobó 283.976 píxeles en dos lienzos. Se revisó la captura local build/triangle.png. [Reproducción y alcance](PAGED_MEMORY.md).
+- Integración de PE-033 y PE-006 con `python tools/check.py` aprobada, 33 Python y 228 Node. `git diff --check` sin errores. Los binarios y la captura quedan fuera de Git.
