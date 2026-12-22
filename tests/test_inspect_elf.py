@@ -6,6 +6,26 @@ from tools.inspect_elf import inspect, HEADER, PROGRAM
 from tools.plan_load import plan
 
 
+class WrapperTests(unittest.TestCase):
+    def test_self_declarations_only(self):
+        image = bytearray(264)
+        struct.pack_into('>4sIHHIQQQQQQ', image, 0, b'SCE\0', 2, 0, 1, 0,
+                         len(image), 0, 3, 112, 144, 208)
+        HEADER.pack_into(image, 144, b'\x7fELF\x02\x02\x01', 2, 21, 1, 65536,
+                         64, 0, 0, 64, 56, 1, 0, 0, 0)
+        PROGRAM.pack_into(image, 208, 1, 5, 0, 65536, 0, 512, 512, 4)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'test.bin'
+            path.write_bytes(image)
+            with self.assertRaises(ValueError):
+                inspect(path)
+            self.assertFalse(inspect(path, headers=True)['loadable'])
+            struct.pack_into('>QQ', image, 16, 263, 1)
+            path.write_bytes(image)
+            with self.assertRaisesRegex(ValueError, 'table'):
+                inspect(path, headers=True)
+
+
 def synthetic_layout(text_off, data_off, alignment):
     """Independent smoke layout with marker bytes instead of executable code."""
     image = bytearray(data_off + 0x1010)

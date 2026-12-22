@@ -352,3 +352,10 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - Se admiten hasta tres MOV de vértice desde v0, v3 y v8 con selección de canales y escritura completa. Un fragmento incondicional MOV desde COL0 o TEX desde TC0 a la unidad 0 devuelve r0. Los demás formatos se rechazan. El diagnóstico es independiente del cubo.
 - `python tools/serve.py` y http://127.0.0.1:8080/rsx-wgsl.html permiten reproducir la prueba. `python build/run-gpu.py` temporal en Chrome verificó 12.288 píxeles de tres imágenes RGBA8 de 64 por 64, el cubo síncrono y la prueba de Workers con el servidor del proyecto. Segunda muestra de 71,73 ms frente a 44,74 ms síncronos para 256 cuadros. Captura local build/rsx-wgsl.png.
 - `python tools/check.py` pasó 33 pruebas Python y 232 Node con cuatro pruebas nuevas. `git diff --check` sin errores.
+
+## Fase 1 · PE-037 a PE-043
+
+- python -B tools/inspect_elf.py --headers sobre EBOOT.BIN confirmó SELF y ocho cabeceras. Inventario por extensiones sin ELF independiente. Arranque detenido antes de cargar. Ver [informe](PHASE1.md).
+- python -B tools/audit_sources.py --dir build/pe001 devolvió 1 por ausencia de ambos ZIP de ports. PS3Recomp 0.20.0 coincidió con el registro. PE-038 y PE-039 quedan parciales.
+- python -B -m unittest discover -s tests -p test_inspect_elf.py pasó 14 pruebas. node --test tests/ps3-elf.test.mjs falló inicialmente en el caso de duplicados porque el segundo NID era cero. Tras escribir dos NID iguales en el ejemplo pasaron ambas pruebas.
+- python tools/check.py pasó 34 pruebas Python y 234 Node, sin omisiones en Node. git diff --check sin errores. Sin ejecución del juego, compilación, instalación ni publicación.

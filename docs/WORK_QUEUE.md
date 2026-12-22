@@ -74,3 +74,15 @@ Lee AGENTS.md, CLAUDE.md y docs/WORK_QUEUE.md. Ejecuta solo PE-002 en modo lectu
 | PE-036 | Claude + propietario | Auditoría final legal, seguridad y distribución | Pendiente F: permisos, avisos, dependencias, pruebas; sin publicar automáticamente |
 
 Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con alcance sintético; sus validaciones externas quedan asignadas, no se marcan como resueltas.
+
+## Fase 1 · [Compatibilidad del cargador](PHASE1.md)
+
+| Tarea | Alcance | Estado |
+|---|---|---|
+| PE-037 | Cabeceras SELF | Verificado en lectura |
+| PE-038 | Port US | Parcial, falta el ZIP para repetir la auditoría |
+| PE-039 | Runtimes | Comparación documental, pendiente cotejo de ABI |
+| PE-040 | Segmentos y TLS | Subconjunto sintético |
+| PE-041 | Entrada OPD y TOC | Validación sintética |
+| PE-042 | Importaciones por NID | Enlace sintético de funciones |
+| PE-043 | Disponibilidad de entrada | Revisada, arranque bloqueado por falta de ELF compatible |
