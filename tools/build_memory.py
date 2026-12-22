@@ -32,13 +32,25 @@ def build(work):
         subprocess.run(args,cwd=work,check=True,timeout=90)
     platform = ROOT/'src/platform'
     run('clang-15','--target=powerpc64-linux-gnu','-c',str(platform/'memory_demo.s'),'-o','demo.o')
-    run('ld.lld-15','-m','elf64ppc','-Ttext=0x10000','-e','_start','demo.o','-o','demo.elf')
+    (work/'demo.ld').write_text('''
+ENTRY(_start)
+PHDRS { text PT_LOAD FLAGS(5); data PT_LOAD FLAGS(6); }
+SECTIONS {
+    .text 0x10000 : { *(.text) } :text
+    .data 0x20000 : { *(.data) } :data
+    .bss : { *(.bss) } :data
+}
+''')
+    run('ld.lld-15','-m','elf64ppc','-T','demo.ld','demo.o','-o','demo.elf')
     elf = (work/'demo.elf').read_bytes()
     if elf[:7]!=b'\x7fELF\x02\x02\x01' or struct.unpack_from('>HHIQ',elf,16)!=(2,21,1,65536):
         raise ValueError('Unexpected PPC64 ELF')
     table = struct.unpack_from('>Q',elf,32)[0]
     stride,count = struct.unpack_from('>HH',elf,54)
     segments = [struct.unpack_from('>II6Q',elf,table+i*stride) for i in range(count)]
+    if segments != [(1,5,65536,65536,65536,84,84,65536),
+                    (1,6,131072,131072,131072,8,64,65536)]:
+        raise ValueError('Unexpected demo.ld segment layout')
     segment, = [s for s in segments if s[:2]==(1,5) and s[3]==65536]
     code = elf[segment[2]:segment[2]+segment[5]]
     if len(code)!=84:
@@ -61,7 +73,7 @@ def build(work):
     output.mkdir(exist_ok=True,parents=True)
     for name in ('demo.elf','demo.wasm','LICENSE'):
         shutil.copyfile(work/name,output/name)
-    for name in ('elf-loader','elf-probe','virtual-memory','dispatch'):
+    for name in ('virtual-memory','dispatch'):
         shutil.copyfile(ROOT/f'web/{name}.mjs',output/f'{name}.mjs')
     shutil.copyfile(ROOT/'tools/memory.html',output/'index.html')
 

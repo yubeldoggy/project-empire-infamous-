@@ -1,4 +1,4 @@
-// Single-page adapter for the fixed translated program. No arbitrary guest inputs.
+// Bounded guest arena for the fixed translated program.
 #include "runtime/syscalls/sys_memory.h"
 #include <stdio.h>
 #include <string.h>
@@ -6,7 +6,8 @@
 #define PAGE 65536u
 #define CHECK(x) do { if(!(x)) __builtin_trap(); } while(0)
 static uint32_t output, result;
-static unsigned char page[PAGE];
+#define LARGE (16u*PAGE)
+static unsigned char arena[31*PAGE];
 uint32_t ppu_hle_inject_base=0x30000000;
 static uint64_t reserved(uint64_t start,uint64_t end) {
     (void)end;
@@ -14,11 +15,11 @@ static uint64_t reserved(uint64_t start,uint64_t end) {
 }
 static void *backing(uint32_t p) {
     if(p==0x20030) return &output;
-    CHECK(p==BASE);
-    return page;
+    CHECK(p>=BASE && p-BASE<sizeof arena);
+    return arena+(p-BASE);
 }
 static int commit_page(uint32_t p,uint32_t size) {
-    return p==BASE && size==PAGE ? CELL_OK : CELL_ENOMEM;
+    return p>=BASE && p-BASE<sizeof arena && size<=sizeof arena-(p-BASE) ? CELL_OK : CELL_ENOMEM;
 }
 #define vm_to_host backing
 #define vm_commit commit_page
@@ -36,39 +37,52 @@ static uint32_t event32(uint32_t op,uint32_t p,uint32_t value) {
 }
 #endif
 static lv2_syscall_table table;
+static uint32_t live_size(uint32_t address) {
+    for(unsigned i=0;i<SYS_MEMORY_ALLOC_MAX;i++) {
+        const sys_mem_alloc_info *a=&g_sys_mem_allocs[i];
+        if(a->active && address>=a->addr && address-a->addr<=a->size-4)
+            return a->size;
+    }
+    return 0;
+}
 static uint32_t load_word(uint64_t p) {
+    CHECK(p<=UINT32_MAX && !(p%4));
     uint32_t v;
     if(p==0x20030) v=output;
     else {
-        CHECK(p==BASE && s_total_allocated==PAGE);
-        memcpy(&v,page,4);
+        CHECK(live_size(p));
+        memcpy(&v,backing(p),4);
     }
     v=__builtin_bswap32(v);
     CHECK(event32(2,p,v)==v);
     return v;
 }
 static void store_word(uint64_t p,uint32_t v) {
+    CHECK(p<=UINT32_MAX && !(p%4));
     if(p==0x20034) result=v;
     else {
-        CHECK(p==BASE && s_total_allocated==PAGE);
+        CHECK(live_size(p));
         uint32_t be=__builtin_bswap32(v);
-        memcpy(page,&be,4);
+        memcpy(backing(p),&be,4);
     }
     event32(1,p,v);
 }
 static void lv2_syscall(ppu_context *ctx) {
     uint64_t id=ctx->gpr[11];
     CHECK(id==SYS_MEMORY_ALLOCATE || id==SYS_MEMORY_FREE);
+    uint32_t addr=ctx->gpr[3], size=id==SYS_MEMORY_FREE ? live_size(addr) : 0;
     lv2_syscall_dispatch(&table,ctx);
     CHECK(ctx->gpr[3]==CELL_OK);
     if(id==SYS_MEMORY_ALLOCATE) {
-        CHECK(__builtin_bswap32(output)==BASE && s_total_allocated==PAGE);
-        event32(0,BASE,PAGE);
-        event32(1,0x20030,BASE);
-        CHECK(load_word(BASE)==0);
+        addr=__builtin_bswap32(output);
+        size=live_size(addr);
+        CHECK(size && addr%PAGE==0);
+        event32(0,addr,size);
+        event32(1,0x20030,addr);
+        CHECK(load_word(addr)==0 && load_word(addr+size-4)==0);
     } else {
-        CHECK(!s_total_allocated);
-        event32(3,BASE,PAGE);
+        CHECK(size && !live_size(addr));
+        event32(3,addr,size);
     }
 }
 #define vm_read32 load_word
@@ -97,15 +111,36 @@ uint32_t run_demo(uint32_t toc,uint32_t tls) {
     c.gpr[3]=0;
     lv2_syscall_dispatch(&table,&c);
     CHECK((uint32_t)c.gpr[3]==CELL_EINVAL && !s_total_allocated);
-    c.gpr[3]=2*PAGE;
+    c.gpr[3]=2*LARGE;
     lv2_syscall_dispatch(&table,&c);
     CHECK((uint32_t)c.gpr[3]==CELL_ENOMEM && !s_total_allocated);
+    c.gpr[5]=0x20030;
+    c.gpr[4]=SYS_MEMORY_PAGE_SIZE_64K;
+    c.gpr[3]=PAGE;
+    lv2_syscall(&c);
+    CHECK(load_word(0x20030)==BASE);
+    store_word(BASE,77);
+    c.gpr[3]=LARGE;
+    c.gpr[4]=SYS_MEMORY_PAGE_SIZE_1M;
+    lv2_syscall(&c);
+    uint32_t large=load_word(0x20030);
+    CHECK(large==0x10100000 && live_size(large)==LARGE && s_total_allocated==PAGE+LARGE);
+    store_word(large+LARGE-4,99);
+    CHECK(load_word(BASE)==77);
+    c.gpr[11]=SYS_MEMORY_FREE;
+    c.gpr[3]=BASE;
+    lv2_syscall(&c);
+    CHECK(load_word(large+LARGE-4)==99);
     c.gpr[2]=toc;
     c.gpr[13]=tls;
     c.lr=0x11040;
     result=0;
     entry(&c);
     CHECK(c.lr==0x11040 && c.gpr[2]==toc && c.gpr[13]==tls && c.gpr[8]==42 && result==42);
+    CHECK(load_word(0x20030)==BASE && load_word(large+LARGE-4)==99);
+    c.gpr[11]=SYS_MEMORY_FREE;
+    c.gpr[3]=large;
+    lv2_syscall(&c);
     c.gpr[3]=BASE;
     c.gpr[11]=SYS_MEMORY_FREE;
     lv2_syscall_dispatch(&table,&c);

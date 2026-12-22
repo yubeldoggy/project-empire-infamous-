@@ -280,3 +280,10 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_memory.py --build` en Ubuntu aislado generó el ELF, tradujo sus dos funciones y verificó dos resultados 42 con GCC. Se comprobaron EINVAL para tamaño cero y doble liberación y ENOMEM para el límite del adaptador.
 - `node build/check-alloc.cjs` y `node build/check-alloc-negative.cjs` (controles temporales, Chrome 159.0.8154.110) verificaron dos ejecuciones en la misma instancia, devolución de 64 KiB por ejecución, rechazo del acceso posterior y detección de un byte de código alterado. [Reproducción y límites](PAGED_MEMORY.md).
 - `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores. Binarios locales fuera de Git.
+
+## PE-031 · Reservas simultáneas y carga directa de demo.elf
+
+- `python3 tools/build_memory.py --build` en Ubuntu aislado y `node build/check-alloc.cjs` en Chrome 159.0.8154.110 validaron primero las reservas de 64 KiB y 1 MiB, su aislamiento y reutilización.
+- La primera carga directa rechazó el segmento RW de 8/68 bytes frente a los 4/64 previstos. LLD alineó .branch_lt a 8 bytes. Se declararon el relleno y BSS explícitos, con validación de ambos PT_LOAD al enlazar.
+- Nueva compilación con GCC (dos resultados 42) y `node build/check-direct.cjs` (control temporal de Chrome). Dos ejecuciones directas sin PET2 con resultado 42 y memoria devuelta. Se rechazaron seis alteraciones de código, entrada, permisos RX y RW, tamaño y TOC. [Reproducción y alcance](PAGED_MEMORY.md).
+- `python tools/check.py` aprobó 33 pruebas Python y 228 Node. `git diff --check` sin errores.

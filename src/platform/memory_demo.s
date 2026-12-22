@@ -21,3 +21,10 @@ roundtrip:
     lwz 8,0(3)
     stw 8,36(2)
     blr
+
+# Data segment supplies the TOC address and zero-filled result slots.
+.data
+.long 0x20010
+.long 0
+.bss
+.space 56
