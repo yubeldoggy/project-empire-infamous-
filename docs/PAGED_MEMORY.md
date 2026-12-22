@@ -141,3 +141,20 @@ node --input-type=module -e "import {compare} from './tools/elf_compare.mjs';imp
 ```
 
 En Chrome se usa el mismo compare con el JSON generado. La referencia C solo admite los dos diseños fijos. Contrasta direcciones, longitudes, palabras iniciales, final de BSS, OPD, valores iniciales de r2 y r13, TLS y la importación privada. Compara las banderas del ELF con accesos efectivos en JS. No prueba protecciones del kernel, registros de una CPU en marcha ni el cargador comercial.
+
+## PE-031 · Consulta de frecuencia LV2
+
+Ejecutar `python3 tools/build_lv2.py --build` en Ubuntu aislado con el ZIP de PS3Recomp 0.20.0 verificado por build_pe001. El generador extrae temporalmente la función sys_time_get_timebase_frequency sin modificar y utiliza las cabeceras originales de registro y despacho. Conserva LICENSE junto al WASM local. El adaptador inicializa r11 y traduce sc y blr. Solo se registra la llamada 147. La alternativa usa LV2_SYSCALL_MAX y nunca indexa una entrada sin registrar. El adaptador controla r2, r13, r11 y LR.
+
+Servir solo build/pe031 en la interfaz local con `python3 -m http.server 8097 --bind 127.0.0.1 --directory build/pe031`. Abrir http://127.0.0.1:8097/ y comprobar en la consola del navegador. Detener el servidor al terminar.
+
+```js
+const mod = await WebAssembly.compile(await (await fetch('./lv2.wasm')).arrayBuffer());
+if (WebAssembly.Module.imports(mod).length) throw Error('Importaciones inesperadas');
+const {exports:e} = await WebAssembly.instantiate(mod, {});
+e._initialize?.();
+const results = [0,1,0].map(i=>e.probe(i));
+if (results.join() !== '79800000,-2147418109,79800000') throw Error('Diferencia LV2');
+```
+
+La frecuencia es una constante del runtime. No mide el reloj del equipo. CELL_ENOSYS se devuelve con extensión de signo. Este ensayo no integra el envoltorio de arranque de ppu_loader.cpp, la tabla completa, temporizadores activos ni planificación de hilos. No cambia el protocolo privado de PE-015.

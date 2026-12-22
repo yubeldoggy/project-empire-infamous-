@@ -263,3 +263,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 ## PE-030 · Comparación nativa acotada
 
 - Generación Node y GCC con los comandos de PAGED_MEMORY.md en copias temporales. `node build/check-pet.cjs` (temporal, Chrome 159.0.8154.110) confirmó 18 campos PET2 y 14 PET3 y rechazó un NID de referencia alterado. Sin archivos comerciales.
+
+## PE-031 · Despacho del runtime para la llamada 147
+
+- `python3 tools/build_lv2.py --build` en Ubuntu aislado y `node build/check-lv2.cjs` (control temporal en Chrome 159.0.8154.110) produjeron 79800000, -2147418109 y 79800000. El módulo WASM no importó funciones ni memoria externas. [Reproducción y límites](PAGED_MEMORY.md).
+- Integración PE-030 y PE-031 con `python tools/check.py` aprobada, 33 Python y 228 Node. `git diff --check` sin errores. Los ensayos nativos y de Chrome son independientes de la suite.
