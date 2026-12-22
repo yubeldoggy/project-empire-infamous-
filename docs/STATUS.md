@@ -345,3 +345,10 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. `python tools/serve.py --cube --port 8100` sirve el directorio de diagnóstico con COOP y COEP. Abrir http://127.0.0.1:8100/parallel.html y detener con Ctrl+C. La página principal conserva la versión síncrona.
 - `node build/check-parallel.cjs` temporal en Chrome 159.0.8154.110. Una PPU en Worker comparte entradas y resultados por SharedArrayBuffer y Atomics con dos Workers de cuatro vértices. Cada uno usa memoria WASM privada y los ayudantes DMA y vectoriales del proyecto. La PPU espera dos acuses antes de continuar. Se verificó el límite de espera al omitir el segundo Worker.
 - 256 cuadros, 6.144 componentes idénticas al camino síncrono. Una muestra de 81,16 ms con Workers frente a 54,59 ms síncronos sin inicialización. El coste incluye comunicación y comprobaciones. No se presupone una aceleración ni se emulan dos procesadores SPU completos.
+
+## PE-006 · Microcódigo sintético NV40 a WGSL
+
+- Se cotejaron formatos y campos con rsx_vp_decompiler.c, rsx_fp_decompiler.c y rsx_test_programs.h del ZIP fijado. La prueba temporal probe-shaders.py compiló en Ubuntu aislado un generador con esa cabecera para contrastar los vectores sintéticos. Sin archivos comerciales.
+- Se admiten hasta tres MOV de vértice desde v0, v3 y v8 con selección de canales y escritura completa. Un fragmento incondicional MOV desde COL0 o TEX desde TC0 a la unidad 0 devuelve r0. Los demás formatos se rechazan. El diagnóstico es independiente del cubo.
+- `python tools/serve.py` y http://127.0.0.1:8080/rsx-wgsl.html permiten reproducir la prueba. `python build/run-gpu.py` temporal en Chrome verificó 12.288 píxeles de tres imágenes RGBA8 de 64 por 64, el cubo síncrono y la prueba de Workers con el servidor del proyecto. Segunda muestra de 71,73 ms frente a 44,74 ms síncronos para 256 cuadros. Captura local build/rsx-wgsl.png.
+- `python tools/check.py` pasó 33 pruebas Python y 232 Node con cuatro pruebas nuevas. `git diff --check` sin errores.

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Empire · RSX a WGSL</title>
+<style>
+body{background:#08111f;color:#eaf3ff;font:17px/1.55 system-ui;max-width:920px;margin:8vh auto;padding:1rem}
+small,output{color:#62e7ce;font:600 14px monospace}h1{letter-spacing:-.04em;font-size:clamp(32px,5vw,52px);margin:.25em 0}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px;margin:2rem 0}
+figure{margin:0;background:#13233a;border-radius:16px;overflow:hidden}figcaption{padding:16px;font:15px monospace}
+canvas{width:100%;display:block;image-rendering:pixelated}p{color:#a9bbd1}output[data-state=fail]{color:#ff8888}
+</style>
+<small>PROJECT EMPIRE · PE-006</small>
+<h1>Shaders RSX → WGSL</h1>
+<p>Tres programas de fragmentos con la misma geometría NV40. Cada imagen se lee desde la GPU y se compara con una referencia.</p>
+<main></main><output>Compilando…</output>
+<script type="module">
+const out=document.querySelector('output');
+try{
+  const {translateRSX}=await import('./rsx-wgsl.mjs');
+  const {vp,color,swap,texture}=await import('./rsx-vectors.mjs');
+  const adapter=await navigator.gpu?.requestAdapter();
+  if(!adapter)throw Error('WebGPU no disponible');
+  const device=await adapter.requestDevice();
+  try{
+    device.pushErrorScope('validation');
+    const format='rgba8unorm', size=[64,64];
+    const surface=device.createTexture({format,size,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+    const read=device.createBuffer({size:16384,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const pixels=[[19,212,176,255],[252,175,61,255],[114,96,233,255],[255,104,115,255]];
+    const tex=device.createTexture({size:[2,2],format,usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+    device.queue.writeTexture({texture:tex},new Uint8Array(pixels.flat()),{bytesPerRow:8},[2,2]);
+    const vertices=[];
+    for(const [x,y] of [[-1,-1],[3,-1],[-1,3]])
+      vertices.push(x,y,0,1,24/255,181/255,246/255,1,(x+1)/2,(1-y)/2,0,1);
+    const buffer=device.createBuffer({size:144,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.VERTEX});
+    device.queue.writeBuffer(buffer,0,new Float32Array(vertices));
+    let checked=0;
+    for(const [label,fp,flat] of [['MOV · RGBA',color,[24,181,246,255]],['MOV · BGRA',swap,[246,181,24,255]],['TEX · Unidad 0',texture,null]]){
+      const module=device.createShaderModule({code:translateRSX(vp,fp)});
+      const pipeline=await device.createRenderPipelineAsync({layout:'auto',
+        vertex:{module,entryPoint:'vs',buffers:[{arrayStride:48,attributes:[0,3,8].map((shaderLocation,i)=>({shaderLocation,offset:16*i,format:'float32x4'}))}]},
+        fragment:{module,entryPoint:'fs',targets:[{format}]}});
+      const cmd=device.createCommandEncoder();
+      const pass=cmd.beginRenderPass({colorAttachments:[{view:surface.createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
+      pass.setPipeline(pipeline);pass.setVertexBuffer(0,buffer);
+      if(!flat)pass.setBindGroup(0,device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+        {binding:0,resource:tex.createView()},{binding:1,resource:device.createSampler()}]}));
+      pass.draw(3);pass.end();
+      cmd.copyTextureToBuffer({texture:surface},{buffer:read,bytesPerRow:256},size);
+      device.queue.submit([cmd.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      const bytes=new Uint8ClampedArray(read.getMappedRange().slice(0));read.unmap();
+      for(let i=0;i<4096;i++){
+        const expected=flat??pixels[(i%64>=32?1:0)+(i>=2048?2:0)];
+        if(expected.some((v,j)=>bytes[4*i+j]!==v))throw Error(label+' · píxel distinto '+i);
+        checked++;
+      }
+      const fig=document.createElement('figure'),canvas=document.createElement('canvas'),caption=document.createElement('figcaption');
+      canvas.width=canvas.height=64;
+      canvas.getContext('2d').putImageData(new ImageData(bytes,64,64),0,0);
+      caption.textContent=label;fig.append(canvas,caption);document.querySelector('main').append(fig);
+    }
+    const error=await device.popErrorScope();
+    if(error)throw error;
+    out.textContent=checked.toLocaleString('es')+' píxeles verificados · 3/3 programas';
+    out.dataset.state='pass';
+  }finally{device.destroy();}
+}catch(err){out.textContent=err.message;out.dataset.state='fail';}
+</script>
+</html>
