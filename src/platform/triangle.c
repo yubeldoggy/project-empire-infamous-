@@ -4,9 +4,9 @@ __attribute__((import_module("env"),import_name("write32")))
 extern void vm_write32(uint64_t p,uint32_t value);
 #else
 #include <stdio.h>
-static uint32_t packet[9];
+static uint32_t packet[18];
 static void vm_write32(uint64_t p,uint32_t value) {
-    if(p<0x90010 || p>0x90030 || p%4) __builtin_trap();
+    if(p<0x90010 || p>0x90054 || p%4) __builtin_trap();
     packet[(p-0x90010)/4]=value;
 }
 #endif
@@ -34,7 +34,9 @@ int main(void) {
         triangle(0x90010,0x10f00000,0x3000ff80,d);
         int expected[]={3,d-180,-95,d+60,-95,d-60,115,d+24,d+128};
         for(int i=0;i<9;i++) if(packet[i]!=(uint32_t)expected[i]) return 1;
+        const uint32_t fifo[]={0x81d90,0xff0c1728,0xf1,0x41808,5,0x41814,0x02000000,0x41808,0};
+        for(int i=0;i<9;i++) if(packet[9+i]!=fifo[i]) return 2;
     }
-    puts("GCC: 2 x 9 words OK");
+    puts("GCC: 2 x 18 words OK");
 }
 #endif

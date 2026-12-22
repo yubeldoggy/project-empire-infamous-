@@ -316,3 +316,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_triangle.py --build --cube` verificó con GCC la acumulación de seis ejes en dos llamadas. `node build/check-controls.cjs` temporal en Chrome 159.0.8154.110 verificó desplazamiento, órbita, rueda, pausa, reinicio y palancas simuladas. Se inspeccionó build/cube.png. Mando físico pendiente. [Uso y límites](INPUT_FIXTURE.md).
 - Regresión con `python3 tools/build_triangle.py --build` y `node build/check-triangle.cjs` temporal, 283.976 píxeles comprobados. `python tools/check.py` pasó 33 pruebas Python y 228 Node. `git diff --check` sin errores.
+
+## PE-006 · FIFO NV4097 generado por PPU
+
+- Se cotejaron SET_COLOR_CLEAR_VALUE, CLEAR_SURFACE, SET_BEGIN_END y DRAW_ARRAYS con libs/video/rsx_commands.h del ZIP fijado. La PPU escribe nueve palabras big-endian desde TOC+36. El lector fifoPlan existente controla el borrado y el intervalo de dibujo de WebGPU. Los vértices y shaders siguen siendo propios.
+- `python3 tools/build_triangle.py --build` en Ubuntu aislado confirmó dos paquetes de 18 palabras con GCC. `node build/check-rsx.cjs` temporal en Chrome 159.0.8154.110 verificó 283.976 píxeles.

@@ -38,7 +38,7 @@ SECTIONS {
     code = elf[segment[2]:segment[2]+segment[5]]
     fn = PPULifter().lift_function(disassemble_bytes(code,pc),pc,pc+len(code))
     body = '\n'.join(fn.body_lines)
-    if fn.fallthrough_to or body.count('vm_write32')!=(30 if cube else 9):
+    if fn.fallthrough_to or body.count('vm_write32')!=(30 if cube else 18):
         raise ValueError('Unexpected stores')
     (work/'draw.inc').write_text(body)
     (work/'bytes.inc').write_text(','.join(map(str,code)))
@@ -54,7 +54,7 @@ SECTIONS {
     for ext in ('wasm','elf'):
         shutil.copyfile(work/f'triangle.{ext}',output/f'{name}.{ext}')
     shutil.copyfile(work/'LICENSE',output/'LICENSE')
-    modules = ['virtual-memory','dispatch','ppc-elf']
+    modules = ['virtual-memory','dispatch','ppc-elf','rsx-plan']
     if cube:
         modules.extend(['cube','camera','vfs','input-pad'])
         pixels = bytearray()

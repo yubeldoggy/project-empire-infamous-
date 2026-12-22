@@ -25,7 +25,7 @@ p,footer{color:#aabbd1}output,a{color:#66dfcf}output[data-state=fail]{color:#ffa
 <script type="module">
 const out=document.querySelector('output');
 function check(ok,msg){if(!ok)throw Error(msg);}
-async function render(device,canvas,packet,d){
+async function render(device,canvas,packet,d,plan){
   const ctx=canvas.getContext('webgpu'),format=navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({device,format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const vertices=new Float32Array(15);
@@ -46,8 +46,10 @@ async function render(device,canvas,packet,d){
       fragment:{module:shader,entryPoint:'fs',targets:[{format}]}});
     const target=ctx.getCurrentTexture(),encoder=device.createCommandEncoder();
     const pass=encoder.beginRenderPass({colorAttachments:[{view:target.createView(),
-      loadOp:'clear',storeOp:'store',clearValue:[12/255,23/255,40/255,1]}]});
-    pass.setPipeline(pipeline);pass.setVertexBuffer(0,vertex);pass.draw(packet[0]);pass.end();
+      loadOp:'clear',storeOp:'store',clearValue:plan.clear}]});
+    pass.setPipeline(pipeline);pass.setVertexBuffer(0,vertex);
+    for(const draw of plan.draws)pass.draw(draw.count,1,draw.first);
+    pass.end();
     encoder.copyTextureToBuffer({texture:target},{buffer:pixels,bytesPerRow:2048},[480,300]);
     device.queue.submit([encoder.finish()]);
     await pixels.mapAsync(GPUMapMode.READ);
@@ -87,7 +89,10 @@ async function run(){
       const d=i*120, ptr=dispatch.call(entry,d,thread);
       const packet=Array.from({length:9},(_,j)=>m.read32(ptr+4*j)|0);
       check(packet.join()===[3,d-180,-95,d+60,-95,d-60,115,d+24,d+128].join(),'Paquete PPU distinto');
-      total+=await render(device,canvas,packet,d);
+      const {fifoPlan}=await import('./rsx-plan.mjs');
+      const plan=fifoPlan(m.read(ptr+36,36),packet[0],0);
+      check(plan.draws.length===1 && !plan.draws[0].indexed,'Dibujo FIFO incorrecto');
+      total+=await render(device,canvas,packet,d,plan);
     }
     out.textContent='Dos dibujos verificados · '+total.toLocaleString('es')+' píxeles comprobados';
     out.dataset.state='pass';
