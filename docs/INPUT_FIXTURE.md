@@ -32,3 +32,9 @@ Generar con `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. 
 WASD mueve el cubo. Las flechas o el arrastre orbitan la cámara. La rueda ajusta la distancia. Espacio pausa el giro y R restablece la posición. Con un mando estándar, las palancas controlan objeto y cámara, los gatillos ajustan la distancia y los botones inferior y superior pausan y restablecen.
 
 El navegador normaliza entradas y limita los desplazamientos. Escribe seis deltas en punto fijo a partir de TOC+96. La PPU recompilada los suma a la posición, orientación, distancia y giro en TOC+128. El navegador lee los resultados para construir las matrices de WebGPU. Es un protocolo de diagnóstico independiente de cellPad. El contador muestra la frecuencia de callbacks de animación.
+
+### Cubo combinado con SPU y FIFO
+
+El mismo comando con --cube genera la escena combinada. La PPU produce la geometría y acumula entradas. El adaptador entrega las coordenadas y desplazamientos a una SPU aislada mediante GET de 192 bytes. Las sumas vectoriales de PS3Recomp convierten las posiciones a punto fijo y aplican la traslación. PUT devuelve 96 bytes. La PPU recibe una señal numerada y emite nueve palabras FIFO desde TOC+272.
+
+Cada cuadro verifica la secuencia y las 24 componentes, expande ocho esquinas a 36 vértices y ejecuta el borrado y DRAW_ARRAYS mediante WebGPU. Las matrices de cámara, la rotación alrededor del centro y los shaders siguen en el navegador. El protocolo es síncrono, con una única tarea activa. No emula el planificador SPURS ni un procesador RSX completo. El contador mide callbacks de animación y continúa activo al pausar solo el giro.

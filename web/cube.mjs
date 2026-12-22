@@ -1,5 +1,6 @@
 import {loadProgram} from './ppc-elf.mjs';
 import {Dispatcher} from './dispatch.mjs';
+import {fifoPlan} from './rsx-plan.mjs';
 import {ReadOnlyVFS} from './vfs.mjs';
 import {model,multiply,orbit,perspective} from './camera.mjs';
 import {keyboardState,gamepadState,selectGamepad,neutral,BUTTONS} from './input-pad.mjs';
@@ -92,11 +93,11 @@ async function start(){
   const ptr=dispatcher.call(entry,0,thread);
   const coords=Array.from({length:24},(_,i)=>m.read32(ptr+4*i)|0);
   check(coords.every((v,i)=>v===((Math.floor(i/3)&(1<<(i%3)))?1:-1)),'Vértices incorrectos');
-  const vertices=[];
+  const vertices=new Float32Array(36*6), corners=[];
   const faces=[[4,5,7,6],[1,0,2,3],[0,4,6,2],[5,1,3,7],[6,7,3,2],[0,1,5,4]];
   for(const [face,indices] of faces.entries())for(const i of [0,1,2,0,2,3]){
-    const j=3*indices[i];
-    vertices.push(...coords.slice(j,j+3),Number(i===1||i===2),Number(i<2),face);
+    vertices.set([Number(i===1||i===2),Number(i<2),face],6*corners.length+3);
+    corners.push(3*indices[i]);
   }
   const bank=new ReadOnlyVFS([{path:'panel',blob:new Blob([await get('panel.bin')])}]);
   const texels=await bank.read('panel',0,128*128);
@@ -109,7 +110,28 @@ async function start(){
   const texture=device.createTexture({size:[128,128],format:'r8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
   device.queue.writeTexture({texture},texels,{bytesPerRow:128},[128,128]);
   const buffer=device.createBuffer({size:vertices.length*4,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});
-  device.queue.writeBuffer(buffer,0,new Float32Array(vertices));
+  let previous=m.read32(ptr+168);
+  const positions=new Float32Array(24);
+  function uploadJob(){
+    const id=m.read32(ptr+160);
+    check(id===previous+1 && id===m.read32(ptr+164) && id===m.read32(ptr+168),'Señal SPU incorrecta');
+    previous=id;
+    const x=m.read32(ptr+128)|0,y=m.read32(ptr+132)|0;
+    for(let i=0;i<24;i++){
+      const value=m.read32(ptr+176+4*i)|0;
+      check(value===coords[i]*100000+(i%3===0?x:i%3===1?y:0),'DMA de vértices incorrecto');
+      positions[i]=value/100000;
+    }
+    for(let i=0;i<corners.length;i++){
+      const j=corners[i];
+      for(let k=0;k<3;k++)vertices[6*i+k]=positions[j+k];
+    }
+    const plan=fifoPlan(m.read(ptr+272,36),corners.length,0);
+    const [draw]=plan.draws;
+    check(plan.draws.length===1 && !draw.indexed && draw.first===0 && draw.count===36,'FIFO inesperado');
+    device.queue.writeBuffer(buffer,0,vertices);
+    return plan;
+  }
   const matrix=device.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const shader=device.createShaderModule({code:`
     @group(0) @binding(0) var<uniform> mvp:mat4x4f;
@@ -148,26 +170,34 @@ async function start(){
       depth?.destroy();
       depth=device.createTexture({size:[w,h],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT});
     }
-    const [x,y,yaw,pitch,radius,angle]=update(dt);
+    const [x,,yaw,pitch,radius,angle]=update(dt);
+    const plan=uploadJob();
     const view=orbit(yaw,pitch,radius,0);
-    const transform=model(x,y,0,1,1,1,angle);
+    // DMA already applied translation. Rotate around the translated center.
+    const transform=model(x*(1-Math.cos(angle)),0,x*Math.sin(angle),1,1,1,angle);
     device.queue.writeBuffer(matrix,0,multiply(perspective(.85,w/h,.1,100),multiply(view,transform)));
     const cmd=device.createCommandEncoder();
     const pass=cmd.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),
-      loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}],
+      loadOp:'clear',storeOp:'store',clearValue:plan.clear}],
       depthStencilAttachment:{view:depth.createView(),depthLoadOp:'clear',depthStoreOp:'discard',depthClearValue:1}});
-    pass.setPipeline(pipe);pass.setBindGroup(0,group);pass.setVertexBuffer(0,buffer);pass.draw(36);pass.end();
+    pass.setPipeline(pipe);pass.setBindGroup(0,group);pass.setVertexBuffer(0,buffer);
+    for(const draw of plan.draws)pass.draw(draw.count,1,draw.first);
+    pass.end();
     device.queue.submit([cmd.finish()]);
     if(!since)since=now;
     frames++;
     if(now-since>=1000){
       status.textContent=Math.round((frames-1)*1000/(now-since))+' FPS';
+      document.querySelector('#jobs').textContent=previous.toLocaleString('es')+' trabajos SPU';
       status.dataset.state='pass';
       frames=1;since=now;
     }
-    requestAnimationFrame(frame);
+    requestAnimationFrame(tick);
+  }
+  function tick(now){
+    try{frame(now);}catch(err){stopped=true;fail(err);}
   }
   addEventListener('pagehide',()=>{stopped=true;device.destroy();m.releaseAll();},{once:true});
-  requestAnimationFrame(frame);
+  requestAnimationFrame(tick);
 }
 start().catch(fail);

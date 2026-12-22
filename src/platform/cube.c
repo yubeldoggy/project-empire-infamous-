@@ -58,6 +58,8 @@ int main(void) {
     for(unsigned i=0;i<24;i++)
         if(words[44+i]!=words[i]*100000u+(i%3==2 ? 0 : words[32+i%3]))return 3;
     if(words[42]!=2 || geometry_job(2,NULL,NULL) || geometry_job(1,NULL,NULL))return 4;
+    const uint32_t fifo[]={0x81d90,0,0xf1,0x41808,5,0x41814,0x23000000,0x41808,0};
+    for(unsigned i=0;i<9;i++)if(words[68+i]!=fifo[i])return 5;
     puts("GCC: 8 vertices, 2 jobs, stale and duplicate rejected");
 }
 #endif

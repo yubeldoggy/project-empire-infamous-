@@ -334,3 +334,8 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 
 - `python3 tools/build_triangle.py --build --cube` en Ubuntu aislado. GCC verificó dos trabajos, 24 coordenadas transformadas y rechazo de solicitudes repetidas y antiguas. `node build/check-controls.cjs` temporal en Chrome 159.0.8154.110 verificó que los controles siguen funcionando al ejecutar el intercambio por cuadro.
 - La llamada privada de la PPU usa un número de solicitud, uno de finalización y un acuse en TOC+160, +164 y +168. El adaptador copia datos a la memoria de prueba del MFC. GET de 192 bytes, suma vectorial en punto fijo, PUT de 96 bytes y publicación del resultado en TOC+176. Una sola SPU síncrona. Sin ejecución paralela ni decodificación de programas SPU.
+
+## PE-006 · Cubo combinado PPU, SPU y FIFO
+
+- `python3 tools/build_triangle.py --build --cube` y `node build/check-combined.cjs` temporal en Chrome 159.0.8154.110. GCC validó el FIFO. En Chrome se probaron controles y mando simulado. Con giro pausado el centro horizontal de los píxeles opacos pasó de 512,4 a 554,7 al pulsar D. La captura local build/combined.png mostró 426 trabajos y 138 FPS en una muestra breve. [Reproducción y límites](INPUT_FIXTURE.md).
+- Regresión con `python3 tools/build_dma.py --build` y `node build/check-dma.cjs` (12 componentes y dos límites), `python3 tools/build_triangle.py --build` y `node build/check-rsx.cjs` (283.976 píxeles). `python tools/check.py` aprobó 33 Python y 228 Node. `git diff --check` sin errores.

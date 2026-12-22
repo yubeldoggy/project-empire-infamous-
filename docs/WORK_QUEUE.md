@@ -6,7 +6,7 @@
 | PE-003 | Usuario + ChatGPT | Identificar edición disponible y permisos de reutilización de cada repositorio | Registro de procedencia, licencias y región; no publicar | Pendiente |
 | PE-004 | Codex | Diseñar spike Emscripten mínimo basado en una parte autorizada del smoke upstream | Build reproducible, fixture sintético, resultado contra nativo | [Contexto PPU 1024/1024 y secuencia propia con callback del smoke 40/40](reviews/PE-004.md). Pendiente arranque completo. |
 | PE-005 | Claude | Revisar el spike y pruebas de PE-004 | Hallazgos priorizados, no cambios simultáneos | Disponibles adaptadores de contexto, secuencia traducida y callback. |
-| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. FIFO y texturas sintéticas desde memoria virtual validados. WGSL, caché de texturas y cámara 3D sintéticos validados. Dos dibujos y cubo 3D texturizado desde PPU verificados. FIFO NV4097 parcial generado por PPU. Pendientes más métodos y shaders RSX |
+| PE-006 | Codex | Spike de RSX sintético y WebGPU | Comparación de píxeles y comandos | [Dibujo indexado sintético](reviews/PE-006.md) validado. FIFO y texturas sintéticas desde memoria virtual validados. WGSL, caché de texturas y cámara 3D sintéticos validados. Dos dibujos y cubo 3D texturizado desde PPU verificados. FIFO NV4097 parcial generado por PPU y cubo con traslación SPU por DMA. Pendientes más métodos y shaders RSX |
 
 ## Tareas propias de infraestructura
 | ID | Responsable | Tarea | Estado |

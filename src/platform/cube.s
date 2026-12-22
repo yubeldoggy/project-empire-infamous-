@@ -39,6 +39,26 @@ _start:
     lwz 9,164(2)
     lwz 10,176(2)
     stw 9,168(2)
+    # NV4097: clear transparent background, begin triangles, draw 36, end.
+    lis 4,8
+    ori 4,4,0x1d90
+    stw 4,272(2)
+    li 4,0
+    stw 4,276(2)
+    li 4,0xf1
+    stw 4,280(2)
+    lis 5,4
+    ori 5,5,0x1808
+    stw 5,284(2)
+    li 4,5
+    stw 4,288(2)
+    addi 4,5,12
+    stw 4,292(2)
+    lis 4,0x2300
+    stw 4,296(2)
+    stw 5,300(2)
+    li 4,0
+    stw 4,304(2)
     blr
 .data
 .long 0x90010
