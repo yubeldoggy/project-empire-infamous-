@@ -68,9 +68,7 @@ function processInfo(v,segments,extra,opd){
   return info;
 }
 
-export function loadProgram(buffer,{profile='demo'}={}){
-  const ps3=profile==='ps3';
-  requireField(ps3 || profile==='demo','Perfil inválido');
+function layout(buffer,ps3,headersOnly=false){
   const extra=new Map();
   const v=new DataView(buffer);
   const word=p=>v.getUint32(p);
@@ -94,13 +92,13 @@ export function loadProgram(buffer,{profile='demo'}={}){
     if(ps3 && type===1 && !size && !length && !address &&
         (mode || flags===0x6600006))continue;
     if(ps3 && [TLS,PROC,PRX].includes(type)){
-      requireField(!extra.has(type) && length<=size && offset+length<=buffer.byteLength &&
+      requireField(!extra.has(type) && length<=size && (headersOnly || offset+length<=buffer.byteLength) &&
         (align<=1 || (!(align&(align-1)) && offset%align===address%align)) &&
         flags===(type===TLS?4:0),'Cabecera adicional inválida');
       extra.set(type,{address,offset,length,size,align});
       continue;
     }
-    requireField(type===1 && mode && size && length<=size && offset+length<=buffer.byteLength &&
+    requireField(type===1 && mode && size && length<=size && (headersOnly || offset+length<=buffer.byteLength) &&
       address+size<=0x10000000 && address>=PAGE && address%PAGE===0 &&
       (align<=1 || (!(align&(align-1)) && offset%align===address%align)),'Segmento inválido');
     const mapped=Math.ceil(size/PAGE)*PAGE;
@@ -109,6 +107,31 @@ export function loadProgram(buffer,{profile='demo'}={}){
       s.address<address+mapped),'Solapamiento o presupuesto excedido');
     segments.push({address,offset,length,size,mapped,mode});
   }
+  return {v,word,segments,extra,start,count,total};
+}
+
+// Validate only the declared address space. Never supply SELF bytes to loadProgram.
+export function checkDeclaredLayout(headers){
+  const {segments,extra,start,count,total}=layout(headers,true,true);
+  const memory=new VirtualMemory();
+  try{
+    for(const s of segments)memory.map(s.address,s.mapped,s.mode);
+    requireField(start%4===0 && segments.some(s=>s.mode==='rw' &&
+      start>=s.address && start+8<=s.address+s.length),'Entrada fuera de datos inicializados');
+    for(const [type,h] of extra){
+      requireField(segments.some(s=>h.address>=s.address &&
+        h.address+h.length<=s.address+s.length && h.address+h.size<=s.address+s.size &&
+        h.address-s.address===h.offset-s.offset && (type!==TLS || s.mode==='rw')),
+        'Metadatos fuera de los segmentos');
+    }
+    return {count,loads:segments.length,mapped:total,tls:extra.get(TLS)?.size??0};
+  }finally{memory.releaseAll();}
+}
+
+export function loadProgram(buffer,{profile='demo'}={}){
+  const ps3=profile==='ps3';
+  requireField(ps3 || profile==='demo','Perfil inválido');
+  const {v,word,segments,extra,start}=layout(buffer,ps3);
   const info=ps3?processInfo(v,segments,extra,start):undefined;
   const entry=info?.entry ?? start;
   const code=segments.find(s=>s.mode==='rx' && entry>=s.address && entry+4<=s.address+s.length);

@@ -57,7 +57,36 @@ export function parseSfb(bytes) {
   return id;
 }
 
-export async function inspectDisc(vfs) {
+async function checkBoot(vfs,path,size,format) {
+  if(format==='desconocida')return {accepted:false,reason:'Formato desconocido'};
+  const {checkDeclaredLayout,loadProgram}=await import('./ppc-elf.mjs');
+  if(format==='ELF'){
+    check(size<=32*1024*1024,'ELF superior al límite local de 32 MiB');
+    const bytes=new Uint8Array(size);
+    for await(const block of vfs.blocks(path))bytes.set(block.bytes,block.offset);
+    const image=loadProgram(bytes.buffer,{profile:'ps3'});
+    try{
+      return {accepted:true,loads:image.segments.length,imports:image.imports.length};
+    }finally{image.memory.releaseAll();}
+  }
+  check(size>=64,'Cabecera SELF incompleta');
+  const sce=new DataView((await vfs.read(path,0,64)).buffer);
+  const limit=sce.getBigUint64(16), elf=sce.getBigUint64(48), table=sce.getBigUint64(56);
+  check(sce.getUint32(4)===2 && sce.getUint16(10)===1 &&
+    limit+sce.getBigUint64(24)===BigInt(size) && limit<=65536n &&
+    elf>=112n && table===elf+64n && table<=limit,'Cabecera SELF no admitida');
+  const header=await vfs.read(path,Number(elf),64);
+  const v=new DataView(header.buffer), count=v.getUint16(56);
+  check(v.getBigUint64(32)===64n && v.getUint16(54)===56 && count>0 && count<=32 &&
+    table+BigInt(count*56)<=limit,'Tabla SELF fuera de la cabecera');
+  const bytes=new Uint8Array(64+count*56);
+  bytes.set(header);
+  bytes.set(await vfs.read(path,Number(table),count*56),64);
+  return {accepted:false,...checkDeclaredLayout(bytes.buffer),
+    reason:'Arranque bloqueado. El cargador requiere un ELF directo y recibió SELF.'};
+}
+
+export async function inspectDisc(vfs,{checkLoader=false}={}) {
   const files = new Map(vfs.list().map(f => [f.path, f.size]));
   const roots = [...files.keys()].filter(p => p === discPaths[0] || p.endsWith('/' + discPaths[0]));
   check(roots.length === 1, 'Selecciona una sola carpeta con PS3_GAME/PARAM.SFO');
@@ -78,9 +107,14 @@ export async function inspectDisc(vfs) {
   check(parseSfb(b) === info.id, 'Los identificadores SFO y SFB no coinciden');
   const magic = new DataView(header.buffer, header.byteOffset).getUint32(0);
   const format = magic === 0x53434500 ? 'SCE' : magic === 0x7f454c46 ? 'ELF' : 'desconocida';
-  return {...info, format, editionMatch:info.id === 'BCUS98119',
+  const result={...info, format, editionMatch:info.id === 'BCUS98119',
     referenceMatch:info.id === 'BCUS98119' && info.version === '02.00' &&
       info.app === '01.00' && format === 'SCE'};
+  if(checkLoader){
+    try{result.boot=await checkBoot(vfs,boot,files.get(boot),format);}
+    catch(error){result.boot={accepted:false,reason:'Comprobación detenida. '+error.message};}
+  }
+  return result;
 }
 
 export function discSummary(r) {
@@ -88,5 +122,9 @@ export function discSummary(r) {
     r.editionMatch ? 'Misma edición, perfil diferente' : 'Otra edición';
   return [status, r.id + ' · disco ' + r.version + ' · aplicación ' + r.app,
     'Cabecera de EBOOT.BIN: ' + r.format,
-    'Solo metadatos. El cargador experimental admite únicamente muestras sintéticas.'].join('\n');
+    r.boot?.count ? r.boot.count+' cabeceras · '+r.boot.loads+' segmentos de carga · '+
+      r.boot.mapped/1024+' KiB reservados en la prueba · TLS de '+r.boot.tls+' bytes' : '',
+    r.boot?.accepted ? 'ELF cargado en memoria temporal. '+r.boot.loads+' segmentos y '+
+      r.boot.imports+' importaciones detectadas. Sin enlazar ni ejecutar.' :
+      r.boot?.reason ?? 'Solo se comprobaron los metadatos.'].filter(Boolean).join('\n');
 }

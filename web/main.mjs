@@ -49,11 +49,11 @@ async function mount(input,other){
     const vfs=ReadOnlyVFS.fromFiles(input.files),list=vfs.list();
     if(!list.length){fileOut.textContent='Sin archivos.';return;}
     if (input === folder && list.some(({path}) => /(^|\/)(PS3_DISC\.SFB$|PS3_GAME\/)/.test(path))) {
-      const result = await inspectDisc(vfs);
+      const result = await inspectDisc(vfs,{checkLoader:true});
       if (version !== mountVersion) return;
       mounted = vfs;
       fileOut.textContent = discSummary(result);
-      fileOut.dataset.state = result.referenceMatch ? 'pass' : 'other';
+      fileOut.dataset.state = result.boot.accepted ? 'pass' : 'other';
       return;
     }
     if (input === files && list.length === 1 && /\.psarc(_s)?$/i.test(list[0].path)) {

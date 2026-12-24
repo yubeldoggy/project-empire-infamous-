@@ -33,6 +33,51 @@ const entries = (parts, root='disc/') => parts.map((part,i) =>
   ({path:root+discPaths[i],blob:new Blob([part])}));
 const inspect = parts => inspectDisc(new ReadOnlyVFS(entries(parts)));
 
+function bootImage(){
+  const bytes=new Uint8Array(768), v=new DataView(bytes.buffer);
+  const wide=(p,x)=>v.setBigUint64(p,BigInt(x));
+  bytes.set([127,69,76,70,2,2,1]);
+  v.setUint32(16,0x20015); v.setUint32(20,1);
+  wide(24,0x20000); wide(32,64);
+  v.setUint16(52,64); v.setUint16(54,56); v.setUint16(56,2);
+  for(const [p,flags,offset,start] of [[64,5,256,65536],[120,6,512,131072]]){
+    v.setUint32(p,1); v.setUint32(p+4,flags);
+    wide(p+8,offset); wide(p+16,start); wide(p+32,256); wide(p+40,256); wide(p+48,256);
+  }
+  v.setUint32(512,65536); v.setUint32(516,131088);
+  return bytes;
+}
+
+test('la carpeta con ELF propio pasa por el cargador y valida el descriptor',async()=>{
+  const parts=fixture();
+  parts[2]=bootImage();
+  const run=()=>inspectDisc(new ReadOnlyVFS(entries(parts)),{checkLoader:true});
+  assert.deepEqual((await run()).boot,{accepted:true,loads:2,imports:0});
+  new DataView(parts[2].buffer).setUint32(512,131072);
+  assert.match((await run()).boot.reason,/Entrada/);
+});
+
+test('SELF comprueba el mapa sin leer la carga ni aceptar tablas truncadas',async()=>{
+  const parts=fixture(), bytes=new Uint8Array(512), v=new DataView(bytes.buffer);
+  bytes.set(parts[2]); parts[2]=bytes;
+  v.setUint16(10,1); v.setBigUint64(48,144n); v.setBigUint64(56,208n);
+  bytes.set(bootImage().subarray(0,176),144);
+  for(const limit of [320,319]){
+    v.setBigUint64(16,BigInt(limit)); v.setBigUint64(24,BigInt(512-limit));
+    const vfs=new ReadOnlyVFS(entries(parts)), read=vfs.read.bind(vfs);
+    const ends=[];
+    vfs.read=(path,p,n)=>{
+      if(path.endsWith('EBOOT.BIN'))ends.push(p+n);
+      return read(path,p,n);
+    };
+    const {boot}=await inspectDisc(vfs,{checkLoader:true});
+    assert.equal(boot.accepted,false);
+    assert.ok(Math.max(...ends)<=limit);
+    if(limit===320)assert.equal(boot.mapped,131072);
+    else assert.match(boot.reason,/Tabla SELF/);
+  }
+});
+
 test('disc profile, nested directory and exact read limit', async () => {
   const vfs = new ReadOnlyVFS(entries(fixture(),'a/b/'));
   const calls = [];
