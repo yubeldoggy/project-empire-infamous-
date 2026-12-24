@@ -13,6 +13,20 @@ function checkRange(address, size) {
       size <= 0 || size > LIMIT - address) throw new RangeError('invalid range');
 }
 
+// Wasm i32 arrives signed. PPU i64 must fit the guest address space before narrowing.
+function guestWord(p) {
+  if (typeof p === 'bigint') {
+    if (p < 0n || p > 0xfffffffcn) throw new RangeError('invalid guest address');
+    p = Number(p);
+  } else {
+    if (!Number.isInteger(p) || p < -0x80000000 || p >= LIMIT)
+      throw new RangeError('invalid guest address');
+    p = p >>> 0;
+  }
+  if (p % 4) throw new RangeError('unaligned guest word');
+  return p;
+}
+
 function permissions(mode) {
   if (!['r', 'rw', 'rx'].includes(mode)) throw new Error('invalid permissions');
 }
@@ -36,6 +50,17 @@ export class VirtualMemory {
   get stats() {
     return { mappedBytes: this.#pages.size * PAGE, residentBytes: this.#resident,
       budgetBytes: this.#budget };
+  }
+
+  wasm32Imports() {
+    return {
+      read32: p => this.read32(guestWord(p)),
+      write32: (p,v) => {
+        if (!Number.isInteger(v) || v < -0x80000000 || v >= LIMIT)
+          throw new RangeError('invalid wasm word');
+        this.write32(guestWord(p),v >>> 0);
+      }
+    };
   }
 
   get usage() {

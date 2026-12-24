@@ -103,7 +103,8 @@ start.onclick = () => {
     worker?.terminate();
     summary.textContent = result.ok
       ? result.checks.length + ' comprobaciones correctas. Memoria de datos en KiB tras cargar, escribir y liberar: ' +
-        [result.initial, result.peak, result.final].map(s => s.residentBytes / 1024).join(' → ')
+        [result.initial, result.peak, result.final].map(s => s.residentBytes / 1024).join(' → ') +
+        (result.simd.supported ? ' · SIMD128 verificado en i32x4.add' : ' · SIMD128 no disponible. Suma escalar verificada')
       : 'Error al ejecutar la prueba';
     report.textContent = JSON.stringify(result, null, 2);
     start.disabled = false;

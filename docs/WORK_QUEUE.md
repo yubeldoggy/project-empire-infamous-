@@ -93,3 +93,10 @@ Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con
 |---|---|---|
 | PE-048 | GPR de 64 bits opcionales en Dispatcher y diagnóstico ELF | Verificado en Node con ELF propio. ABI v1 intacto |
 | PE-049 | Reservas de palabra PPU y línea SPU sobre VirtualMemory | Verificado en ejecución ordenada. Pendiente concurrencia entre Workers |
+
+## Accesos Wasm32 y evaluación SIMD128
+
+| Tarea | Alcance | Estado |
+|---|---|---|
+| PE-050 | Acceso de palabras alineadas desde Wasm32 a memoria paginada | Verificado con módulo propio en Node. Pendiente ejecutar las demos completas en navegador |
+| PE-051 | Suma i32x4 en diagnóstico ELF y alternativa escalar | Verificado en Node. Pendientes navegador y otras operaciones vectoriales |

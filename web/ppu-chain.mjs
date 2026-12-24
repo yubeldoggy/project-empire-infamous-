@@ -19,11 +19,6 @@ export function chainImage(code,input,tls){
   return bytes;
 }
 
-function address(value){
-  if(value<0n || value>0xfffffffcn || value%4n) throw RangeError('Dirección PPU no válida');
-  return Number(value);
-}
-
 function verifyImports(module){
   const imports=WebAssembly.Module.imports(module).map(x=>[x.module,x.name,x.kind].join('.'));
   check(imports.sort().join() === 'env.dispatch.function,env.read32.function,env.service.function,env.write32.function',
@@ -40,8 +35,7 @@ export async function runChain(module,code,row,mode='normal'){
     const context=image.createThread(0);
     const instance=await WebAssembly.instantiate(module,{env:{
       service:()=>{throw Error('Servicio inesperado');},
-      read32:ptr=>memory.read32(address(ptr)),
-      write32:(ptr,value)=>memory.write32(address(ptr),value>>>0),
+      ...memory.wasm32Imports(),
       dispatch:pc=>{dispatcher.call(pc);}
     }});
     const e=instance.exports;
@@ -128,7 +122,7 @@ export async function runIndirect(module,code,calls){
       return Number(result.value);
     }
     const {exports:e}=await WebAssembly.instantiate(module,{env:{
-      service,read32:p=>memory.read32(address(p)),
+      service,read32:memory.wasm32Imports().read32,
       write32:()=>{throw Error('Escritura inesperada');},
       dispatch:pc=>{
         const deferred=((pc===bridge && e.chain_reg(34)===1n) ||

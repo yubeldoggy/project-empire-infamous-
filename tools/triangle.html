@@ -78,7 +78,7 @@ async function run(){
   const device=await adapter.requestDevice();
   const {entry,thread,memory:m,code}=loadProgram(await get('triangle.elf'));
   try{
-    const {exports:e}=await WebAssembly.instantiate(mod,{env:{write32:(p,v)=>m.write32(Number(p),v>>>0)}});
+    const {exports:e}=await WebAssembly.instantiate(mod,{env:{write32:m.wasm32Imports().write32}});
     e._initialize?.();
     check(entry===0x80000 && code.address===entry && thread.toc===0x90010 &&
       m.read(entry,code.length).every((v,i)=>v===e.code_byte(i)) && e.code_byte(code.length)===256,'Código distinto');

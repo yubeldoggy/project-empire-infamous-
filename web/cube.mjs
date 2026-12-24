@@ -81,10 +81,7 @@ async function start(){
   const mod=await WebAssembly.compile(await get('cube.wasm'));
   check(WebAssembly.Module.imports(mod).map(i=>i.module+'.'+i.name).sort().join()==='env.read32,env.write32','Importaciones inesperadas');
   const {entry,thread,memory:m,code}=loadProgram(await get('cube.elf'));
-  const {exports:e}=await WebAssembly.instantiate(mod,{env:{
-    read32:p=>m.read32(Number(p)),
-    write32:(p,v)=>m.write32(Number(p),v>>>0)
-  }});
+  const {exports:e}=await WebAssembly.instantiate(mod,{env:m.wasm32Imports()});
   e._initialize?.();
   check(entry===0x80000 && code.address===entry && thread.toc===0x90010 &&
     m.read(entry,code.length).every((v,i)=>v===e.code_byte(i)) && e.code_byte(code.length)===256,'ELF distinto');

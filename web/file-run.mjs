@@ -83,7 +83,7 @@ export async function runFiles(get){
       const trace=[];
       const {exports:e}=await WebAssembly.instantiate(mod,{env:{
         file_op(...args){trace.push(args[0]);return call(...args);},
-        read32:p=>m.read32(Number(p))
+        read32:m.wasm32Imports().read32
       }});
       e._initialize?.();
       check(entry===0x40000 && entry===code.address && thread.toc===0x60010 &&

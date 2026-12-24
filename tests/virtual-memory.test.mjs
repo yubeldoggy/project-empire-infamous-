@@ -2,6 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VirtualMemory, PAGE } from '../web/virtual-memory.mjs';
 
+test('el puente Wasm recibe una dirección i32 negativa y conserva el límite de i64',async()=>{
+  const m=new VirtualMemory(PAGE);
+  m.map(2**32-PAGE,PAGE);
+  const {read32,write32}=m.wasm32Imports();
+  // Módulo propio que reexporta r(i64)->i32 y w(i32,i32)->void.
+  const bytes=Uint8Array.of(
+    0,97,115,109,1,0,0,0,
+    1,11,2,96,1,126,1,127,96,2,127,127,0,
+    2,13,2,1,109,1,114,0,0,1,109,1,119,0,1,
+    7,9,2,1,114,0,0,1,119,0,1
+  );
+  const {instance:{exports:e}}=await WebAssembly.instantiate(bytes,{m:{r:read32,w:write32}});
+  e.w(0xfffffffc,0x80000000);
+  assert.equal(e.r(0xfffffffcn),-2147483648);
+  assert.throws(()=>e.r(0x1fffffffcn),RangeError);
+  assert.throws(()=>e.r(-4n),RangeError);
+});
+
+test('Wasm32 traduce i32 firmado e i64 PPU sin asignar todo el espacio',()=>{
+  const m=new VirtualMemory(PAGE);
+  m.map(2**32-PAGE,PAGE);
+  const {read32,write32}=m.wasm32Imports();
+  write32(-4,-2147483647);
+  assert.equal(read32(0xfffffffcn),0x80000001);
+  assert.deepEqual([...m.read(0xfffffffc,4)],[128,0,0,1]);
+  const p=m.createReservation();
+  p.load32(0xfffffffc);
+  write32(0xfffffffcn,-1);
+  assert.equal(p.store32(0xfffffffc,0),false);
+  assert.equal(read32(-4),0xffffffff);
+  assert.equal(m.stats.residentBytes,PAGE);
+});
+
+test('Wasm32 rechaza truncamiento, desalineación y escrituras sin permiso',()=>{
+  const m=new VirtualMemory();
+  m.map(PAGE,PAGE);
+  const {read32,write32}=m.wasm32Imports();
+  write32(PAGE,123);
+  for(const p of [0x100010000n,0x100010000,-4n,-2147483649,1.5,PAGE+1,0xffffffffn]){
+    assert.throws(()=>write32(p,0),RangeError);
+    assert.throws(()=>read32(p),RangeError);
+  }
+  for(const v of [1n,2**32,NaN])assert.throws(()=>write32(PAGE,v),RangeError);
+  m.protect(PAGE,'r');
+  assert.throws(()=>write32(PAGE,0),/permission/);
+  assert.equal(read32(PAGE),123);
+});
+
 test('DMA y PPU invalidan reservas de la misma línea incluso al restaurar los bytes',()=>{
   const m=new VirtualMemory();
   m.map(PAGE,PAGE);

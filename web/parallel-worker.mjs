@@ -35,7 +35,7 @@ async function run({buffer,slot,module,rounds,timeout}){
   const {loadProgram}=await import('./ppc-elf.mjs');
   const {entry,code,memory:m,thread}=loadProgram(await (await fetch('cube.elf')).arrayBuffer());
   try{
-    const io={read32:p=>m.read32(Number(p)),write32:(p,v)=>m.write32(Number(p),v>>>0)};
+    const io=m.wasm32Imports();
     const {exports:e}=await WebAssembly.instantiate(module,{env:{...io,geometry(id,src,dst){
       const words=new Int32Array(e.memory.buffer);
       a.set(words.subarray(src/4,src/4+26),16);
