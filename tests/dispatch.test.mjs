@@ -3,6 +3,31 @@ import assert from 'node:assert/strict';
 import { Dispatcher } from '../web/dispatch.mjs';
 import { VirtualMemory, PAGE } from '../web/virtual-memory.mjs';
 
+test('GPR64 conserva registros entre llamadas, enlace y retorno con signo', () => {
+  const [,m] = setup();
+  const d = new Dispatcher(m, 3, {gprBits:64});
+  const high = 0xfedcba9876543210n;
+  d.register(PAGE+4, ({registers:r}) => {
+    assert.deepEqual([r[1],r[2],r[3],r[13],r[31]], [32n,high,high,99n,high]);
+    r[31] = 0n;
+    return BigInt.asIntN(32, 0x80000001n);
+  });
+  d.exportFunction('Demo',1,PAGE+4);
+  const invoke = d.link([{library:'Demo',nid:1}]);
+  d.register(PAGE, ({registers:r}) => {
+    r[31] = r[3];
+    const result = invoke(0,r[3]);
+    assert.equal(r[31],high);
+    return result;
+  });
+  assert.equal(d.call(PAGE,high,{stack:32,toc:high,tls:99}),0xffffffff80000001n);
+  for (const value of [2**53,1n<<64n,-(1n<<63n)-1n,1.5])
+    assert.throws(()=>d.call(PAGE,value),/64-bit/);
+  d.register(PAGE+8,()=>Promise.resolve(1));
+  assert.throws(()=>d.call(PAGE+8),/64-bit/);
+  assert.equal(d.depth,0);
+});
+
 function setup() {
   const m = new VirtualMemory();
   m.map(PAGE, PAGE, 'rx');

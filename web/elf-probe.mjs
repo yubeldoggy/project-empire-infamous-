@@ -104,6 +104,14 @@ export function runElfProbe() {
     return value;
   });
   verify('nested-call', d.call(entry) === 42 && d.depth === 0);
+  const ppu = m.createReservation(), spu = m.createReservation();
+  const word = ppu.load32(data);
+  const line = spu.getLine(data);
+  line[3]++;
+  verify('spu-put', word === 41 && spu.putLine(data,line) && m.read32(data) === 42);
+  verify('ppu-conflict', !ppu.store32(data,99) && ppu.load32(data) === 42);
+  spu.getLine(data);
+  verify('ppu-retry', ppu.store32(data,43) && !spu.putLine(data,line) && m.read32(data) === 43);
   m.write32(boundary - 2, 0x12345678);
   const peak = m.stats;
   verify('cross-page', m.read32(boundary - 2) === 0x12345678 && peak.residentBytes === 3 * PAGE);
@@ -124,18 +132,19 @@ export function runElfProbe() {
   denied('after-release', () => d.call(entry), 'unmapped');
   denied('truncated', () => loadSyntheticElf(image.slice(0, -1)), 'invalid segment bounds');
   const ext = loadSyntheticElf(contextImage());
-  const threads = new Dispatcher(ext.memory);
+  const threads = new Dispatcher(ext.memory, 64, {gprBits:64});
   const a = ext.createThread(0), b = ext.createThread(1);
   verify('opd', ext.entry === 0x20000 && ext.code === PAGE);
   verify('tls-zero', ext.memory.read(a.tls + 4, 12).every(x => x === 0));
   threads.register(ext.code, ({registers: r}, mem) => {
-    const local = mem.read32(r[13]);
-    mem.write32(r[13], local + 1);
-    return mem.read32(r[2]) + local;
+    const local = mem.read32(Number(r[13]));
+    mem.write32(Number(r[13]), local + 1);
+    return r[3] + BigInt(mem.read32(Number(r[2])) + local);
   });
-  verify('toc', threads.call(ext.code, 0, a) === 42);
-  verify('tls-isolation', threads.call(ext.code, 0, a) === 43 &&
-    threads.call(ext.code, 0, b) === 42);
+  verify('toc', threads.call(ext.code, 0, a) === 42n);
+  verify('tls-isolation', threads.call(ext.code, 0, a) === 43n &&
+    threads.call(ext.code, 0, b) === 42n);
+  verify('gpr64', threads.call(ext.code, 1n << 60n, b) === (1n << 60n) + 43n);
   for (const addr of [a.tls, b.tls, PAGE, data, boundary]) ext.memory.unmap(addr);
   verify('context-release', ext.memory.stats.mappedBytes === 0);
   const image3 = loadSyntheticElf(importImage(), PAGE);

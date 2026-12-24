@@ -1,5 +1,6 @@
 export const PAGE = 65536;
 const LIMIT = 2 ** 32;
+const LINE = 128;
 const reservations = [
   [0, PAGE, null],
   [0x10000000, 0x10010000, null], // main/RSX overlap, unresolved
@@ -140,6 +141,44 @@ export class VirtualMemory {
     if (this.#page(address).bytes) this.#resident -= PAGE;
     this.#pages.delete(address / PAGE);
     this.#invalidate(address, PAGE);
+  }
+
+  // One independent reservation per simulated processor. All operations run
+  // synchronously on the VM owner, never as Atomics across Workers.
+  createReservation() {
+    let pending;
+    const clear = () => {
+      pending?.watch.release();
+      pending = undefined;
+    };
+    const reserve = (address, size) => {
+      clear();
+      checkRange(address,size);
+      if (address % size) throw new RangeError('unaligned reservation');
+      const line = address - address % LINE;
+      const value = size === LINE ? this.read(line,LINE) : this.read32(address);
+      pending = {address, size, watch:this.watch(line,LINE)};
+      return value;
+    };
+    const commit = (address, size, value) => {
+      const valid = pending?.address === address && pending?.size === size &&
+        !pending.watch.dirty;
+      clear();
+      if (!valid) return false;
+      if (size === LINE) {
+        if (!(value instanceof Uint8Array) || value.length !== LINE)
+          throw new RangeError('expected 128-byte transfer');
+        this.write(address,value);
+      } else this.write32(address,value);
+      return true;
+    };
+    return Object.freeze({
+      load32: address => reserve(address,4),
+      store32: (address,value) => commit(address,4,value),
+      getLine: address => reserve(address,LINE),
+      putLine: (address,bytes) => commit(address,LINE,bytes),
+      clear
+    });
   }
 
   // One-shot range watches indexed by guest page. No history of writes is kept.

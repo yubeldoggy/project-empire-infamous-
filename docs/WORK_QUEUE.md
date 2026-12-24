@@ -86,3 +86,10 @@ Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con
 | PE-041 | Entrada OPD y TOC | Validación sintética |
 | PE-042 | Importaciones por NID | Enlace sintético de funciones |
 | PE-043 | Disponibilidad de entrada | Revisada, arranque bloqueado por falta de ELF compatible |
+
+## Diagnóstico PPU y coherencia de memoria
+
+| Tarea | Alcance | Estado |
+|---|---|---|
+| PE-048 | GPR de 64 bits opcionales en Dispatcher y diagnóstico ELF | Verificado en Node con ELF propio. ABI v1 intacto |
+| PE-049 | Reservas de palabra PPU y línea SPU sobre VirtualMemory | Verificado en ejecución ordenada. Pendiente concurrencia entre Workers |

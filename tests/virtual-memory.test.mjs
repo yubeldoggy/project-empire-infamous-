@@ -2,6 +2,63 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VirtualMemory, PAGE } from '../web/virtual-memory.mjs';
 
+test('DMA y PPU invalidan reservas de la misma línea incluso al restaurar los bytes',()=>{
+  const m=new VirtualMemory();
+  m.map(PAGE,PAGE);
+  const p=m.createReservation(), s=m.createReservation();
+  p.load32(PAGE+124);
+  const block=s.getLine(PAGE);
+  m.write(PAGE,new Uint8Array([1]));
+  m.write(PAGE,new Uint8Array([0]));
+  assert.equal(p.store32(PAGE+124,7),false);
+  assert.equal(s.putLine(PAGE,block),false);
+  assert.equal(m.read32(PAGE+124),0);
+  p.load32(PAGE+124);
+  const adjacent=s.getLine(PAGE+128);
+  adjacent[0]=0xab;
+  assert.equal(m.read32(PAGE+128),0);
+  assert.ok(s.putLine(PAGE+128,adjacent));
+  adjacent[0]=0;
+  assert.equal(m.read32(PAGE+128),0xab000000);
+  assert.ok(p.store32(PAGE+124,7));
+  assert.equal(p.store32(PAGE+124,8),false);
+});
+
+test('una transferencia rechazada no altera los datos ni la reserva',()=>{
+  const m=new VirtualMemory();
+  m.map(PAGE,PAGE*2);
+  m.protect(2*PAGE,'r');
+  const p=m.createReservation();
+  const end=2*PAGE-4;
+  p.load32(end);
+  assert.throws(()=>m.write(end,new Uint8Array(8).fill(7)),/permission/);
+  assert.equal(m.read32(end),0);
+  assert.ok(p.store32(end,9));
+  p.load32(end);
+  m.unmap(PAGE);
+  m.map(PAGE,PAGE);
+  assert.equal(p.store32(end,10),false);
+  assert.equal(m.read32(end),0);
+});
+
+test('reservas en el extremo de 32 bits, alineación y consumo tras error',()=>{
+  const m=new VirtualMemory();
+  m.map(2**32-PAGE,PAGE);
+  const p=m.createReservation();
+  const line=2**32-128;
+  assert.throws(()=>p.getLine(line+1),/range/);
+  assert.throws(()=>p.load32(line+1),/unaligned/);
+  p.getLine(line);
+  assert.throws(()=>p.putLine(line,new Uint8Array(127)),/128-byte/);
+  assert.equal(p.putLine(line,new Uint8Array(128)),false);
+  p.load32(line);
+  assert.equal(p.store32(line+4,1),false);
+  assert.equal(p.store32(line,1),false);
+  p.load32(0xfffffffc);
+  assert.ok(p.store32(0xfffffffc,0xffffffff));
+  assert.equal(m.read32(0xfffffffc),0xffffffff);
+});
+
 test('recupera una página de ceros sin invalidar permisos ni observadores',()=>{
   const m=new VirtualMemory(PAGE);
   m.map(PAGE,2*PAGE);

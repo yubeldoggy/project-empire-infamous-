@@ -4,15 +4,25 @@ function importKey(library, nid) {
   return library + ':0x' + nid.toString(16).padStart(8,'0');
 }
 
+function gpr64(value) {
+  if (typeof value === 'number' && Number.isSafeInteger(value)) value = BigInt(value);
+  if (typeof value !== 'bigint' || value < -(1n << 63n) || value >= 1n << 64n)
+    throw new RangeError('invalid 64-bit register');
+  return BigInt.asUintN(64, value);
+}
+
 // Trusted synchronous callbacks only. Each call owns its register snapshot.
 export class Dispatcher {
+  #wide;
   #memory;
   #limit;
   #functions = new Map();
   #exports = new Map();
   #frames = [];
 
-  constructor(memory, limit = 64) {
+  constructor(memory, limit = 64, {gprBits = 32} = {}) {
+    if (gprBits !== 32 && gprBits !== 64) throw new RangeError('invalid GPR width');
+    this.#wide = gprBits === 64;
     if (!Number.isInteger(limit) || limit < 1 || limit > 256) throw new RangeError('invalid depth');
     this.#memory = memory;
     this.#limit = limit;
@@ -68,17 +78,20 @@ export class Dispatcher {
     const target = this.#functions.get(address);
     if (!target || target.token !== token) throw new Error('missing or stale function');
     if (this.depth >= this.#limit) throw new RangeError('depth exceeded');
-    const registers = this.current ? this.current.registers.slice() : new Uint32Array(32);
+    const registers = this.current ? this.current.registers.slice() :
+      (this.#wide ? new BigUint64Array(32) : new Uint32Array(32));
     if (context) {
       if (this.depth) throw new Error('thread switch during call');
-      registers[2] = context.toc;
-      registers[13] = context.tls;
+      if (this.#wide && context.stack !== undefined) registers[1] = gpr64(context.stack);
+      registers[2] = this.#wide ? gpr64(context.toc) : context.toc;
+      registers[13] = this.#wide ? gpr64(context.tls) : context.tls;
     }
-    registers[3] = argument;
+    registers[3] = this.#wide ? gpr64(argument) : argument;
     const frame = Object.freeze({ pc: address, registers });
     this.#frames.push(frame);
     try {
       const result = target.fn(frame, this.#memory);
+      if (this.#wide) return gpr64(result);
       if (!Number.isInteger(result) || result < 0 || result >= 2 ** 32)
         throw new TypeError('expected synchronous uint32 result');
       return result;

@@ -359,3 +359,10 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - python -B tools/audit_sources.py --dir build/pe001 devolvió 1 por ausencia de ambos ZIP de ports. PS3Recomp 0.20.0 coincidió con el registro. PE-038 y PE-039 quedan parciales.
 - python -B -m unittest discover -s tests -p test_inspect_elf.py pasó 14 pruebas. node --test tests/ps3-elf.test.mjs falló inicialmente en el caso de duplicados porque el segundo NID era cero. Tras escribir dos NID iguales en el ejemplo pasaron ambas pruebas.
 - python tools/check.py pasó 34 pruebas Python y 234 Node, sin omisiones en Node. git diff --check sin errores. Sin ejecución del juego, compilación, instalación ni publicación.
+
+## PE-048 y PE-049 · Registros y reservas en el diagnóstico ELF
+
+- PE-048. Dispatcher admite como tercer argumento {gprBits:64}. Usa 32 GPR BigUint64Array y devuelve BigInt sin signo. Admite enteros seguros de JS o BigInt desde -2^63 hasta 2^64-1. El llamador interpreta el signo de resultados de 32 bits antes de ampliarlos. Se conservan la pila opcional, TOC, TLS y la instantánea del llamador. El modo predeterminado de 32 bits y ABI v1 siguen intactos.
+- PE-049. VirtualMemory.createReservation() crea una reserva independiente por participante. load32/store32 y getLine/putLine comparten vigilancia de líneas de 128 bytes legibles. Las escrituras completadas invalidan reservas solapadas incluso si se restituyen los datos. Cada intento condicional consume la reserva. Usar clear() al abandonar un intento. El modelo exige que coincidan dirección y tamaño. Un solo propietario ordena las operaciones. No verifica atomismo real entre Workers ni ejecuta instrucciones de PS3.
+- web/elf-probe.mjs incluye 32 comprobaciones con datos propios. Se probó la función desde Node, sin sesión de navegador ni archivos comerciales.
+- node --test tests/dispatch.test.mjs tests/elf-loader.test.mjs tests/context-rsx.test.mjs pasó 36 pruebas. node --test tests/virtual-memory.test.mjs tests/elf-loader.test.mjs pasó 34. Tras añadir la comprobación de OPD de 64 bits, python tools/check.py pasó 34 pruebas Python y 239 Node. git diff --check sin errores.

@@ -32,6 +32,17 @@ function sample(){
   return v;
 }
 const load=v=>loadProgram(v.buffer,{profile:'ps3'});
+test('OPD propio entrega pila, TOC y TLS al contexto de 64 bits',()=>{
+  const {memory,entry,thread}=load(sample());
+  try{
+    const d=new Dispatcher(memory,4,{gprBits:64});
+    d.register(entry,({registers:r})=>{
+      assert.deepEqual([r[1],r[2],r[13]],[thread.stack,thread.toc,thread.tls].map(BigInt));
+      return r[3]+BigInt(memory.read32(Number(r[13])));
+    });
+    assert.equal(d.call(entry,1n<<48n,thread),0x1000001020304n);
+  }finally{memory.releaseAll();}
+});
 test('ELF propio con OPD, TLS y enlace explícito por NID',()=>{
   const v=sample();
   assert.throws(()=>loadProgram(v.buffer));

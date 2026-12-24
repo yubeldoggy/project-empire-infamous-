@@ -26,7 +26,9 @@ test('el programa encadenado rechaza un segmento de longitud inesperada',()=>{
 
 test('synthetic load, dispatch, memory and release', () => {
   const report = runElfProbe();
-  assert.equal(report.checks.length, 28);
+  assert.equal(report.checks.length, 32);
+  for (const name of ['gpr64','spu-put','ppu-conflict','ppu-retry'])
+    assert.ok(report.checks.includes(name));
   assert.equal(report.checksum, 33550336);
   assert.equal(report.initial.mappedBytes, 3 * PAGE);
 });
