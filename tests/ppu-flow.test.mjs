@@ -108,7 +108,7 @@ test('diagnóstico acotado de llamadas repetidas, indirectas, externas y bucles'
   [0x48000021,0x4800001d,0x4e800421,0x48000000].forEach((w,i)=>memory.write32(PAGE+i*4,w));
   memory.write32(PAGE+32,0x48001001);
   assert.deepEqual(scan(),{calls:[{target:PAGE+32,inCode:true},{target:PAGE+4128,inCode:false}],
-    indirect:[PAGE+8],truncated:false});
+    indirect:[PAGE+8],truncated:false,visited:6,unsupported:[PAGE+36]});
   for(let i=0;i<257;i++)memory.write32(PAGE+4*i,0x60000000);
   assert.ok(scan().truncated);
 });

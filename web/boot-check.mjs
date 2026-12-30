@@ -1,6 +1,6 @@
 import {loadProgram} from './ppc-elf.mjs';
 import {Dispatcher} from './dispatch.mjs';
-import {executeWord,branch,directTarget} from './ppu-ops.mjs';
+import {executeWord,vectorOpcode,branch,directTarget} from './ppu-ops.mjs';
 import {PAGE} from './virtual-memory.mjs';
 import {ReadOnlyVFS} from './vfs.mjs';
 import {mount} from './file-run.mjs';
@@ -42,10 +42,12 @@ export function entryScan({memory,entry,code}){
       return {words:i,stop:'control',pc,op,target,inCode,link:Boolean(w&1)};
     }
     if(op===17||op===19)return {words:i,stop:'control',pc,op};
+    if(vectorOpcode(w))continue;
     if([14,15,24,25,26,32,34,36,38,40,42,44].includes(op))continue;
     const a=w>>>16&31,d=w>>>21&31;
     if((op===10||op===11) && !(d&2))continue;
     if((op===58||op===62) && !(w&2) && (!(w&1)||(a&&(op===62||a!==d))))continue;
+    if(op===31 && [27,539,233,457,489].includes(w>>>1&1023))continue;
     if(op===31 && [266,40,10].includes(w>>>1&511))continue;
     if(op===31 && [678,934].includes(w&2047) && [1,8,9].includes(a|(w>>>11&31)<<5))continue;
     if((op===59||op===63) && !(w&1)){
@@ -62,6 +64,7 @@ export function pendingFunctions({memory,entry,code}){
   const end=code.address+code.length;
   const contains=pc=>pc>=code.address && pc+4<=end;
   const queue=[entry], seen=new Set(), calls=new Map(), indirect=[];
+  const unsupported=[];
   let truncated=false;
   while(queue.length){
     const pc=queue.shift();
@@ -76,14 +79,15 @@ export function pendingFunctions({memory,entry,code}){
       if(op===16 || (w&1))queue.push(pc+4);
     }else if(op===19){
       const xo=w>>>1&1023;
-      if(xo!==16 && xo!==528)continue;
+      if(xo!==16 && xo!==528){unsupported.push(pc);continue;}
       if(w&1)indirect.push(pc);
       if((w&1) || ((w>>>21&20)!==20))queue.push(pc+4);
     }else if(op!==17 && entryScan({memory,entry:pc,code:{address:pc,length:4}}).words===1){
       queue.push(pc+4);
-    }
+    }else if(op!==17)unsupported.push(pc);
   }
-  return {calls:[...calls.values()],indirect,truncated};
+  return {calls:[...calls.values()],indirect,truncated,visited:seen.size,unsupported};
+
 }
 
 function runDemo({memory,thread,entry,code},files){
@@ -185,6 +189,9 @@ export function bootSummary(boot){
     'Análisis estático desde la entrada · '+boot.scan.words+' instrucciones reconocidas · '+boot.scan.stop+
       (boot.scan.pc===undefined?'':' en 0x'+boot.scan.pc.toString(16)+' (opcode '+boot.scan.op+')'),
     boot.scan.target===undefined?'':(boot.scan.link?'Llamada':'Salto')+' a '+formatPc(boot.scan.target),
+    'Análisis estático · '+boot.functions.visited+' palabras visitadas · '+
+      boot.functions.unsupported.length+' sin soporte'+(boot.functions.truncated?' · parcial':''),
+    ...boot.functions.unsupported.slice(0,8).map(pc=>'Sin soporte en '+formatPc(pc)),
     'Destinos de llamada sin traducir: '+boot.functions.calls.length+
       ' · llamadas indirectas: '+boot.functions.indirect.length+(boot.functions.truncated?' · límite de análisis alcanzado':''),
     ...boot.functions.calls.slice(0,8).map(({target,inCode})=>formatPc(target)+

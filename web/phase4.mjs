@@ -71,6 +71,7 @@ export function district(shadows=true,buildings=8){
   for(let i=-3;i<=3;i++)plane(-5,i,10,0.018,0.003,[0.23,0.41,0.48]);
   for(let i=-9;i<=9;i++)plane(i*0.5,-0.025,0.27,0.05,0.006,amber);
   const blocks=[[-3,-2,4],[-1,-2,7],[1,-2,5],[3,-2,3],[-3,1,2],[-1,1,3],[1,1,2],[3,1,1]];
+  const stages=[indices.length];
   for(const [x,z,floors] of blocks.slice(0,buildings)){
     const h=floors*0.53, size=1.32, color=floors%2?mint:amber;
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*size/2,z+v*size/2]);
@@ -88,8 +89,9 @@ export function district(shadows=true,buildings=8){
     if(shadows)shadow(top.map(project));
     quad(top,up,color);
     plane(x-0.5,z-0.5,1,1,h+0.008,[0.1,0.24,0.33]);
+    stages.push(indices.length);
   }
-  return {vertices:Float32Array.from(vertices),indices:Uint16Array.from(indices)};
+  return {stages,vertices:Float32Array.from(vertices),indices:Uint16Array.from(indices)};
 }
 
 // CPU writes guest-order command packets. Each draw contains at most 255 indices.
@@ -101,7 +103,7 @@ export function submit(mesh){
   mem.map(PAGE,PAGE);
   try{
     const commands=[0x81d90,0xff091522,0xf1,0x808c0,((W-32)<<16)|16,((H-32)<<16)|16,
-      0x80a70,1,1,0x41808,5];
+      0x40324,0x01010101,0xc0a6c,0x201,1,1,0x41808,5];
     for(let i=0;i<count;i+=255)
       commands.push(0x41824,((Math.min(255,count-i)-1)*0x1000000)+i);
     commands.push(0x41808,0);

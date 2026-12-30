@@ -166,3 +166,9 @@ Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con
 | PE-090 y PE-091 | Teclado, mando simulado y tres ranuras de estado local |
 | PE-092 y PE-093 | Tres buses de efectos estéreo y dos variantes de textura BC1 |
 | PE-094 a PE-096 | Carga por pares de edificios, pausa, reinicio y monitor de cuadros y recursos |
+| PE-097 y PE-098 | Cinco operaciones enteras de 64 bits y cuatro VMX adicionales en el intérprete de diagnóstico |
+| PE-099 y PE-100 | Semáforo cooperativo acotado y recuento estático con direcciones pendientes |
+| PE-101 a PE-103 | Mapeo inicial WebGPU, mallas asíncronas, máscara de color y comparación de profundidad |
+| PE-104 a PE-108 | Prefijos de geometría, operandos SIMD, cola de Workers, caché de pipelines y presentación directa |
+| PE-109 y PE-110 | Medición de arranque y prueba corta sostenida. Pendiente sesión de varias horas y optimización de primera carga |
+| PE-111 y PE-112 | Revisión de lista privada y ZIP reproducible. Publicación bloqueada por permisos y auditoría pendiente |

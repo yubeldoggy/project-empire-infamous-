@@ -54,7 +54,7 @@ test('la carpeta con ELF propio pasa por el cargador y valida el descriptor',asy
   const run=()=>inspectDisc(new ReadOnlyVFS(entries(parts)),{checkLoader:true});
   assert.deepEqual((await run()).boot,{accepted:true,loads:2,imports:0,pending:[],executed:false,
     peak:131072,released:true,scan:{words:0,pc:65536,op:0,stop:'sin soporte general'},
-    functions:{calls:[],indirect:[],truncated:false}});
+    functions:{calls:[],indirect:[],truncated:false,visited:1,unsupported:[65536]}});
   new DataView(parts[2].buffer).setUint32(512,131072);
   assert.match((await run()).boot.reason,/Entrada/);
 });

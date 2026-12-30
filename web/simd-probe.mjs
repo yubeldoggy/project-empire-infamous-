@@ -12,10 +12,11 @@ const ops=[
 
 // Original import-free Wasm. Keep each result in a separate vector.
 const body = [
-  0, ...ops.flatMap(([,opcode],i)=>[
-  0x41,0,
-  0x41,0,  0xfd,0,4,0,              // v128.load at 0
-  0x41,16, 0xfd,0,4,0,              // v128.load at 16
+  1,2,0x7b, // two v128 locals shared across the five operations
+  0x41,0, 0xfd,0,4,0, 0x21,0,
+  0x41,16,0xfd,0,4,0, 0x21,1,
+  ...ops.flatMap(([,opcode],i)=>[
+  0x41,0, 0x20,0, 0x20,1,
   0xfd,...opcode,
   0xfd,11,4,32+16*i
   ]),0x0b

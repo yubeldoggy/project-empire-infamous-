@@ -34,7 +34,7 @@ export function fifoPlan(bytes, vertices, indices) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const draws = [];
   let active = false, depth = true, texture = 0, color = 0xff000000, clear;
-  let horizontal,vertical,depthWrite=true;
+  let horizontal,vertical,depthWrite=true,compare='less',writeMask=15;
   for (let p = 0; p < bytes.length;) {
     const h = v.getUint32(p);
     p += 4;
@@ -55,6 +55,10 @@ export function fifoPlan(bytes, vertices, indices) {
           throw Error('invalid triangle range');
         draws.push({first,count,indexed});
       } else if (active || draws.length) throw Error('unexpected draw state');
+      else if(method===0xa6c && word>=512 && word<=519)
+        compare=['never','less','equal','less-equal','greater','not-equal','greater-equal','always'][word-512];
+      else if(method===0x324 && !(word&0xfefefefe))
+        writeMask=((word>>>16)&1)|((word>>>7)&2)|((word&1)<<2)|((word>>>21)&8);
       else if (method === 0x1d90) color = word;
       else if (method === 0x1d94 && word === 0xf1 && !clear)
         clear = [16,8,0,24].map(shift => ((color >>> shift) & 255) / 255);
@@ -73,7 +77,7 @@ export function fifoPlan(bytes, vertices, indices) {
   if (active || !draws.length || !clear) throw Error('incomplete FIFO');
   if(Boolean(horizontal)!==Boolean(vertical))throw Error('incomplete scissor');
   const scissor=horizontal?[horizontal[0],vertical[0],horizontal[1],vertical[1]]:null;
-  return {draws, depth, texture, clear,depthWrite,scissor};
+  return {draws, depth, texture, clear,depthWrite,scissor,compare,writeMask};
 }
 
 export function sceneFIFO(alternate = false) {

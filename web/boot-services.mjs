@@ -2,8 +2,21 @@
 const files=new Map([[0x718bf5f8,801],[0x4d5ff8e2,802],[0x2cb51f0d,804],[0xa397d042,818]]);
 export function services(memory,fs=null,clock=()=>performance.now()){
   const started=clock();
-  let current=1, owner=0;
-  function syscall(id,arg){
+  let current=1, owner=0, permits=0;
+  function syscall(id,arg,count){
+    // Diagnostic semaphore 1, capacity two. No blocking or host threads.
+    if(id===93 || id===94){
+      if(arg!==1n)return 0x80010005;
+      if(id===93){
+        if(!permits)return 0x8001000a;
+        permits--;
+      }else{
+        if(typeof count!=='bigint'||count<1n)return 0x80010002;
+        if(count>BigInt(2-permits))return 0x8001000a;
+        permits+=Number(count);
+      }
+      return 0;
+    }
     if(id===43){current=3-current;return 0;}
     if(id!==103 && id!==104)throw Error('Servicio LV2 sin implementar');
     if(arg!==1n)return 0x80010005;

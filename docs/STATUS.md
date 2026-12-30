@@ -1,5 +1,15 @@
 # Estado de Project Empire · 0.0.11
 
+## PE-097 a PE-112 · Diagnóstico local
+
+- PPU de prueba con mulld, divd, divdu, sld y srd. División indefinida detiene el diagnóstico. VMX añade vmaxuw, vminuw, vcmpequw y vnor. Análisis estático limitado a 256 palabras, sin inferir cobertura del juego. Semáforo de prueba de dos permisos por sesión, sin planificador LV2 real.
+- Distrito WebGPU con dos mallas construidas en uno o dos Workers. Presentación progresiva por prefijos, mapeo de escritura inicial y propiedad secuencial CPU y GPU. Dos lecturas para validar sombras y cero lecturas de imagen por cambio de cámara frente a 1.024.000 bytes por cuadro antes. Se destruye el búfer de lectura. Sin medida de RAM total. SIMD128 carga dos operandos una vez para cinco operaciones. Caché de hasta ocho pipelines por dispositivo para el material fijo.
+- python -B tools/check.py pasó 36 pruebas Python y 279 Node. git diff --check limpio. Tras ampliar el diagnóstico se actualizaron dos expectativas estrictas y se corrigió la capacidad del caso nuevo de índices.
+- build/bench6.py local, cinco navegaciones por navegador hasta verificar píxeles. Chrome 159 antes [689,283,269,272,264] ms y después [922,274,264,237,246]. Edge 159 antes [485,291,275,292,262] y después [601,283,271,271,257]. Empeora la primera navegación. Muestra pequeña, sin garantía de aceleración.
+- SOAK=1 en el mismo banco antes del ajuste de presentación progresiva, 120 s por navegador, 5755 y 5715 actualizaciones sin errores de página. Pendiente prueba de horas. build/phase5-browser.py tras ajustar la presentación confirmó 74379 píxeles y 4304 de sombra en ambos navegadores, controles y dos ELF propios. Bancos locales fuera del paquete.
+- python -B tools/package.py --output dist/Project-Empire-fase6-privado.zip. Lista privada de 209 entradas, cuatro fuentes de ensamblador explícitos y único WASM fijado por SHA-256. Búsqueda estática de patrones de claves, cargas web externas e importaciones relativas ausentes sin coincidencias. Sin garantía de ausencia de vulnerabilidades. Se excluyen ports, referencias, juego, resultados privados y herramientas externas. Sigue pendiente acreditar permisos y licencias de cada componente antes de publicar. Sin prueba de arranque del juego.
+
+
 ## Incremento 0.0.11
 - PE-020: snapshot teclado/ratón y Gamepad estándar, zonas muertas, mapeo configurable, cuantización y paquete BE de 132 bytes. UI de captura explícita, limpieza al perder foco y diagnóstico sin estados reales.
 - `python tools/check.py`: 15 Python + 102 Node = 117/117 (16 nuevas); 65.536 máscaras y 2.049 entradas de cuantización. `python tools/input_upstream.py --zip /mnt/data/ps3recomp-master.zip`: 27/27 constantes/offsets upstream; no ejecuta cellPad.c. `node --check web/input-ui.mjs`: correcto. `python tools/audit_sources.py --dir /mnt/data`: 3 MATCH.

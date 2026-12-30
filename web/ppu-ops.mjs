@@ -36,13 +36,20 @@ export function branch(flags,pc,w){
   return target;
 }
 
-export function executeWord({registers:r,fpr:f,flags},word,memory) {
+const vx=new Map([[130,'vmaxuw'],[642,'vminuw'],[134,'vcmpequw'],[1284,'vnor'],
+  [128,'vadduwm'],[1152,'vsubuwm'],[1220,'vxor'],[1028,'vand'],[1156,'vor']]);
+export function vectorOpcode(word){
+  if(word>>>26===4)return vx.get(word&2047);
+}
+
+export function executeWord({registers:r,fpr:f,flags,vmx},word,memory) {
   if (!(r instanceof BigUint64Array) || r.length!==32 || !(f instanceof Float64Array) ||
       f.length!==32 || !Number.isInteger(word) || word<0 || word>0xffffffff)
     throw RangeError('Contexto o instrucción no válida');
   const op=word>>>26, d=word>>>21&31, a=word>>>16&31, b=word>>>11&31;
   const imm=word&65535, signed=BigInt(word<<16>>16);
   switch(op){
+    case 4:return vectorOp({vmx},vectorOpcode(word),d,a,b);
     case 10: case 11: {
       if(!flags || (d&2))break;
       const cast=op===10?BigInt.asUintN:BigInt.asIntN;
@@ -76,6 +83,22 @@ export function executeWord({registers:r,fpr:f,flags},word,memory) {
     }
     case 31: {
       const xo=word>>>1&1023, base=xo&511;
+      if([27,539,233,457,489].includes(xo)){
+        if((word&1) && !flags)break;
+        const shift=xo===27||xo===539, dest=shift?a:d;
+        const n=r[b]&127n, x=r[a], y=r[b];
+        let value;
+        if(shift)value=n>=64n?0n:xo===27?r[d]<<n:r[d]>>n;
+        else if(xo===233)value=x*y;
+        else{
+          if(!y || (xo===489 && x===(1n<<63n) && y===0xffffffffffffffffn))
+            throw RangeError('División de 64 bits indefinida');
+          value=xo===457?x/y:BigInt.asIntN(64,x)/BigInt.asIntN(64,y);
+        }
+        r[dest]=value;
+        if(word&1)compare(flags,0,BigInt.asIntN(64,r[dest]),0n);
+        return;
+      }
       if(flags && (xo===339||xo===467) && !(word&1)){
         const name=({1:'xer',8:'lr',9:'ctr'})[a|(b<<5)];
         if(!name)break;
@@ -129,6 +152,10 @@ export function vectorOp(frame,op,d,a,b){
       case 'vsubuwm':out.setUint32(i,u-v);break;
       case 'vxor':out.setUint32(i,u^v);break;
       case 'vand':out.setUint32(i,u&v);break;
+      case 'vmaxuw':out.setUint32(i,Math.max(u,v));break;
+      case 'vminuw':out.setUint32(i,Math.min(u,v));break;
+      case 'vcmpequw':out.setUint32(i,u===v?0xffffffff:0);break;
+      case 'vnor':out.setUint32(i,~(u|v));break;
       case 'vor':out.setUint32(i,u|v);break;
       default:throw RangeError('Operación VMX no admitida');
     }
