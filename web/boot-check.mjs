@@ -4,6 +4,7 @@ import {executeWord,branch,directTarget} from './ppu-ops.mjs';
 import {PAGE} from './virtual-memory.mjs';
 import {ReadOnlyVFS} from './vfs.mjs';
 import {mount} from './file-run.mjs';
+import {services} from './boot-services.mjs';
 
 // Only these exact local builds of memory_demo.s and file_demo.s can run.
 const demoHash='a749f3fc46521384e613919670d4fe1452e98920774c865c9eb061989d8f472d';
@@ -93,6 +94,13 @@ function runDemo({memory,thread,entry,code},files){
     {path:'demo/block.bin',blob:new Blob([...Array(128).fill(new Blob([new Uint8Array(PAGE)])),'TAIL'])}
   ])):null;
   const dispatch=new Dispatcher(memory,1,{gprBits:64});
+  const kernel=services(memory,fs);
+  const sync=[kernel.syscall(103,1n),kernel.syscall(43),kernel.syscall(103,1n),
+    kernel.syscall(43),kernel.syscall(104,1n)];
+  requireState(sync.join()==='0,0,2147549194,0,0','Fallo de sincronización');
+  const fileSlots=[801,802,804,818];
+  const linked=kernel.link([0x718bf5f8,0x4d5ff8e2,0x2cb51f0d,0xa397d042]
+    .map(nid=>({library:'cellFs',nid})));
   const {read32}=memory.wasm32Imports();
   const functions=new Set([entry]);
   const initial=memory.stats.mappedBytes;
@@ -121,8 +129,8 @@ function runDemo({memory,thread,entry,code},files){
         case 0x44000002:
           calls.push(Number(r[11]));
           if(fs){
-            const rc=fs.call(Number(r[11]),Number(r[3]),r[4],r[5],Number(r[6]));
-            requireState(rc===0,'Fallo de archivo en servicio '+r[11]);
+            const rc=linked.invoke(fileSlots.indexOf(Number(r[11])),r);
+            requireState(rc===0n,'Fallo de archivo en servicio '+r[11]);
             r[3]=0n;
           }else sys(r);
           break;
@@ -156,9 +164,8 @@ export async function inspectElfFile(vfs,path,{allowDemo=false}={}){
   const image=loadProgram(bytes.buffer,{profile:own?'demo':'ps3',inspectOnly:!own});
   let report;
   try{
-    const pending=(image.imports??[]).map(({library,nid})=>
-      library+' / 0x'+nid.toString(16).padStart(8,'0'));
-    report={accepted:true,loads:image.segments.length,imports:pending.length,pending,
+    const {pending}=services(image.memory).link(image.imports??[]);
+    report={accepted:true,loads:image.segments.length,imports:image.imports?.length??0,pending,
       ...(own?runDemo(image,own===fileHash):{executed:false,scan:entryScan(image),functions:pendingFunctions(image),
         ...(image.biasedToc?{biasedToc:true}:{})})};
   }finally{image.memory.releaseAll();}
@@ -182,7 +189,7 @@ export function bootSummary(boot){
       ' · llamadas indirectas: '+boot.functions.indirect.length+(boot.functions.truncated?' · límite de análisis alcanzado':''),
     ...boot.functions.calls.slice(0,8).map(({target,inCode})=>formatPc(target)+
       (inCode?' · sin traducción registrada':' · fuera del segmento de entrada')),
-    boot.loads+' segmentos · '+boot.imports+' importaciones pendientes en este diagnóstico',
+    boot.loads+' segmentos · '+(boot.imports-boot.pending.length)+' NID reconocidos · '+boot.pending.length+' pendientes',
     ...boot.pending.slice(0,12),boot.pending.length>12?'… y '+(boot.pending.length-12)+' más':''].filter(Boolean).join('\n');
 }
 

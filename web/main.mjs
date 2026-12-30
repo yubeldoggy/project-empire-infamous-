@@ -40,6 +40,11 @@ gpu.addEventListener('click',async()=>{
 });
 
 import { inspectDisc, discSummary } from './disc.mjs';
+import {blockers,SessionLog} from './boot-services.mjs';
+const log=new SessionLog();
+function record(codes){
+  document.querySelector('#blockers').textContent=log.record(codes)||'Sin bloqueos registrados.';
+}
 const files=document.querySelector('#local-files'),folder=document.querySelector('#local-folder'),fileOut=document.querySelector('#file-result');
 let mounted=null, mountVersion=0;
 function inspectSelection(file){
@@ -64,6 +69,7 @@ async function mount(input,other){
       const boot=await inspectSelection(input.files[0]);
       if(version!==mountVersion)return;
       fileOut.textContent=bootSummary(boot);
+      record(blockers(boot));
       fileOut.dataset.state=boot.executed?'pass':'other';
       return;
     }
@@ -72,7 +78,11 @@ async function mount(input,other){
       if (version !== mountVersion) return;
       mounted = vfs;
       fileOut.textContent = discSummary(result);
-      fileOut.dataset.state = result.boot.accepted ? 'pass' : 'other';
+      const codes=blockers(result.boot);
+      if(result.archives.failed)codes.push('INDICE_NO_VERIFICADO');
+      if(!result.editionMatch)codes.push('OTRA_EDICION');
+      record(codes);
+      fileOut.dataset.state = codes.length ? 'other' : 'pass';
       return;
     }
     if (input === files && list.length === 1 && /\.psarc(_s)?$/i.test(list[0].path)) {
@@ -92,7 +102,7 @@ async function mount(input,other){
     mounted=vfs;
     fileOut.textContent=`${list.length} archivos montados · solo lectura\n`+list.slice(0,10).map(x=>`${x.path} · ${x.size} bytes`).join('\n')+`\nSHA-256 de los primeros ${length} bytes de ${first.path}: ${hash}`;
     fileOut.dataset.state='pass';
-  }catch(e){if(version===mountVersion){fileOut.textContent=`No completado: ${e.message}`;fileOut.dataset.state='fail';}}
+  }catch(e){if(version===mountVersion){record(['ERROR_DE_LECTURA_O_FORMATO']);fileOut.textContent=`No completado: ${e.message}`;fileOut.dataset.state='fail';}}
 }
 files.addEventListener('change',()=>mount(files,folder));folder.addEventListener('change',()=>mount(folder,files));
 document.querySelector('#unmount').addEventListener('click',()=>{++mountVersion;mounted=null;files.value='';folder.value='';fileOut.textContent='Sin archivos.';delete fileOut.dataset.state;});

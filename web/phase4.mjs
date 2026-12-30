@@ -34,7 +34,8 @@ export function material(){
     ['mix',10,11,9],['light',3,12]],{spatial:true});
 }
 
-export function district(shadows=true){
+export function district(shadows=true,buildings=8){
+  if(!Number.isInteger(buildings)||buildings<0||buildings>8)throw RangeError('Sector inválido');
   const vertices=[],indices=[];
   const up=[0,1,0];
   // Clip the projected polygon to the rectangular receiver in world space.
@@ -70,7 +71,7 @@ export function district(shadows=true){
   for(let i=-3;i<=3;i++)plane(-5,i,10,0.018,0.003,[0.23,0.41,0.48]);
   for(let i=-9;i<=9;i++)plane(i*0.5,-0.025,0.27,0.05,0.006,amber);
   const blocks=[[-3,-2,4],[-1,-2,7],[1,-2,5],[3,-2,3],[-3,1,2],[-1,1,3],[1,1,2],[3,1,1]];
-  for(const [x,z,floors] of blocks){
+  for(const [x,z,floors] of blocks.slice(0,buildings)){
     const h=floors*0.53, size=1.32, color=floors%2?mint:amber;
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*size/2,z+v*size/2]);
     const top=corners.map(([a,b])=>[a,h,b]);

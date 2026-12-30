@@ -1,4 +1,5 @@
 import {inspectElfFile,bootSummary} from './boot-check.mjs';
+import {openArchive} from './psarc.mjs';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const fields = ['TITLE_ID', 'VERSION', 'APP_VER', 'CATEGORY'];
 const idPattern = /^[A-Z]{4}[0-9]{5}$/;
@@ -104,6 +105,13 @@ export async function inspectDisc(vfs,{checkLoader=false}={}) {
     referenceMatch:info.id === 'BCUS98119' && info.version === '02.00' &&
       info.app === '01.00' && format === 'SCE'};
   if(checkLoader){
+    const resources=[...files.keys()].filter(p=>p.startsWith(root+'PS3_GAME/') && /\.psarc(_s)?$/i.test(p));
+    const archives={total:resources.length,checked:0,failed:0};
+    for(const path of resources.slice(0,32)){
+      try{await openArchive(vfs,path,{cacheBytes:0});archives.checked++;}
+      catch{archives.failed++;}
+    }
+    result.archives=archives;
     try{result.boot=await checkBoot(vfs,boot,files.get(boot),format);}
     catch(error){result.boot={accepted:false,reason:'Comprobación detenida. '+error.message};}
   }
@@ -115,6 +123,8 @@ export function discSummary(r) {
     r.editionMatch ? 'Misma edición, perfil diferente' : 'Otra edición';
   return [status, r.id + ' · disco ' + r.version + ' · aplicación ' + r.app,
     'Cabecera de EBOOT.BIN: ' + r.format,
+    r.archives?'Índices PSARC verificados: '+r.archives.checked+' de '+r.archives.total+
+      ' · rechazados: '+r.archives.failed+' · máximo 32 por consulta':'',
     r.boot?.count ? r.boot.count+' cabeceras · '+r.boot.loads+' segmentos de carga · '+
       r.boot.mapped/1024+' KiB reservados en la prueba · TLS de '+r.boot.tls+' bytes' : '',
     r.boot ? bootSummary(r.boot) : 'Solo se comprobaron los metadatos.'].filter(Boolean).join('\n');

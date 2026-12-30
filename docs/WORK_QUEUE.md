@@ -154,3 +154,15 @@ Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con
 | PE-080 | Geometría indexada de ocho edificios y cámara orbital |
 | PE-081 | CPU JavaScript, memoria virtual, FIFO y lotes WebGPU |
 | PE-082 | Lectura de píxeles y controles en Chrome y Edge |
+
+## Fases 4.5 y 5 · Diagnóstico y Distrito puerto
+
+| Tarea | Resultado local |
+|---|---|
+| PE-083 y PE-084 | Legibilidad, estructura, edición y formato. Pendientes referencia íntegra y ELF autorizado |
+| PE-085 y PE-086 | Inspección automática, reconocimiento por biblioteca y NID para tiempo, hilo y archivos con montaje |
+| PE-087 | Cesión y mutex de prueba con dos identificadores cooperativos. LV2 completo pendiente |
+| PE-088 y PE-089 | Índices PSARC en VFS y registro de 32 bloqueos de sesión |
+| PE-090 y PE-091 | Teclado, mando simulado y tres ranuras de estado local |
+| PE-092 y PE-093 | Tres buses de efectos estéreo y dos variantes de textura BC1 |
+| PE-094 a PE-096 | Carga por pares de edificios, pausa, reinicio y monitor de cuadros y recursos |

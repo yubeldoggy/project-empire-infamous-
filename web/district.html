@@ -10,12 +10,24 @@ canvas{display:block;width:100%;border:1px solid #264157;border-radius:12px;back
 section{padding:19px 0}label{display:flex;align-items:center;gap:12px}input{accent-color:#6fdfc6}
 footer{border-top:1px solid #264157;padding-top:16px;color:#94b1c3;font-size:14px}
 output[data-state=fail]{color:#ffaa91}
+fieldset{border:0;padding:0;margin:0 0 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;color:#edf6f6;background:#142c40;border:1px solid #325067;border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:#77e3cd;border-color:currentColor}
+#stats,#notice{font-size:14px;color:#aad2e4;font-variant-numeric:tabular-nums}
 </style>
 <main>
-<header><a href="./index.html">← Project Empire</a><small>FASE 04 / WEBGPU</small></header>
+<header><a href="./index.html">← Project Empire</a><small>FASE 05 / WEBGPU</small></header>
 <h1>Distrito puerto</h1>
 <canvas width="640" height="400" aria-label="Maqueta de ocho edificios iluminados con sombras proyectadas"></canvas>
+<p id="stats" aria-live="off">Preparando recursos…</p>
 <section><label>Girar cámara <input type="range" min="-180" max="180" value="28" disabled></label>
-<label><input type="checkbox" checked disabled> Sombras</label><span>BC1 · WGSL · FIFO</span></section>
+<label><input type="checkbox" checked disabled> Sombras</label><label>Textura <select id="skin" disabled><option value="puerto">Puerto</option><option value="noche">Nocturna</option></select></label></section>
+<fieldset id="session" disabled>
+<button id="pause">Pausar</button><button id="restart">Reiniciar</button>
+<select id="slot" aria-label="Ranura de guardado"><option>1</option><option>2</option><option>3</option></select>
+<button id="save">Guardar</button><button id="load">Cargar</button>
+<button id="sound" aria-pressed="false">Activar sonido</button>
+<span id="notice" role="status">Sesión activa</span></fieldset>
+<p>Girar con A/D o palanca izquierda · Sombras con S o botón inferior · Pausa con P o Start</p>
 <footer><output role="status">Comparando imágenes en la GPU…</output><span>Escena propia de diagnóstico</span></footer>
 </main><script type="module" src="./district.mjs"></script></html>
