@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Empire · Distrito puerto</title>
+<style>
+*{box-sizing:border-box}body{background:#07101a;color:#edf6f6;font:16px/1.5 system-ui;margin:0}
+main{width:min(94%,960px);margin:4vh auto}header,section,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+a,output{color:#77e3cd;text-decoration:none}small{color:#99b4c5;letter-spacing:.13em}
+h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.04em;margin:.35em 0}
+canvas{display:block;width:100%;border:1px solid #264157;border-radius:12px;background:#091522}
+section{padding:19px 0}label{display:flex;align-items:center;gap:12px}input{accent-color:#6fdfc6}
+footer{border-top:1px solid #264157;padding-top:16px;color:#94b1c3;font-size:14px}
+output[data-state=fail]{color:#ffaa91}
+</style>
+<main>
+<header><a href="./index.html">← Project Empire</a><small>FASE 04 / WEBGPU</small></header>
+<h1>Distrito puerto</h1>
+<canvas width="640" height="400" aria-label="Maqueta de ocho edificios iluminados con sombras proyectadas"></canvas>
+<section><label>Girar cámara <input type="range" min="-180" max="180" value="28" disabled></label>
+<label><input type="checkbox" checked disabled> Sombras</label><span>BC1 · WGSL · FIFO</span></section>
+<footer><output role="status">Comparando imágenes en la GPU…</output><span>Escena propia de diagnóstico</span></footer>
+</main><script type="module" src="./district.mjs"></script></html>

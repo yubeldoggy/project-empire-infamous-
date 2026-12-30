@@ -100,3 +100,57 @@ Ver `HANDOFF.md` para orden obligatorio. Todas las tareas propias se cierran con
 |---|---|---|
 | PE-050 | Acceso de palabras alineadas desde Wasm32 a memoria paginada | Verificado con módulo propio en Node. Pendiente ejecutar las demos completas en navegador |
 | PE-051 | Suma i32x4 en diagnóstico ELF y alternativa escalar | Verificado en Node. Pendientes navegador y otras operaciones vectoriales |
+
+## Fase 2 · Diagnóstico de procesamiento con código propio
+
+| Tarea | Alcance comprobado | Límite |
+|---|---|---|
+| PE-052 | SIMD128 suma, resta, XOR, AND y OR | Cuatro componentes enteros de 32 bits |
+| PE-053 | Chrome y Edge, memoria paginada y SIMD | Prueba ELF local |
+| PE-054 | Dos Workers concurrentes con conflictos y reintentos | PPU y SPU simuladas sobre una línea de prueba |
+| PE-055 | 32 registros VMX, cinco operaciones y copia por llamada | Sin estado VMX completo |
+| PE-056 | 32 FPR, suma, resta, multiplicación y división simples y dobles | Sin flags FPSCR ni modos de redondeo de PS3 |
+| PE-057 | addi, addis, ori, xori, add y subf | Sin variantes de actualización de CR o XER |
+
+## Fase 3 · Primer arranque
+
+| Tarea | Evidencia | Estado del juego |
+|---|---|---|
+| PE-058 | Copia local SELF y ELF propio identificado por huella | Falta entrada compatible autorizada |
+| PE-059 | Mapa declarado admitido y carga de ELF propio | Carga completa pendiente |
+| PE-060 | Recorrido acotado de 17 instrucciones propias por diagnóstico JS | Cobertura de recompilación desconocida |
+| PE-061 | Enumeración de NID por biblioteca en ELF compatible | Importaciones reales desconocidas |
+| PE-062 | Reserva y liberación para la prueba propia | Faltan requisitos reales |
+| PE-063 | Contexto inicial de un hilo de prueba, pila, TOC y TLS | Pendiente inicialización real |
+| PE-064 | Resultado 42 en Chrome y Edge con el programa propio | Detenido antes de ejecutar instrucciones comerciales |
+
+## Compatibilidad de entrada
+
+| Tarea | Resultado |
+|---|---|
+| PE-065 a PE-067 | Se compararon los requisitos del port US con el cargador y se comprobaron los candidatos accesibles. Falta el ELF compatible del título. |
+| PE-068 | Carga estática de nueve muestras PPC64 externas. Ejecución limitada a dos pruebas propias verificadas. |
+| PE-069 | Clasificación de la entrada hasta el primer salto, servicio, operación no reconocida o 64 palabras. No estima cobertura de recompilación. |
+| PE-070 | Servicios de memoria y archivos en Worker. Pico de páginas residentes y comprobación de liberación. |
+
+## Fase 3.5 · Procesamiento avanzado
+
+| Tarea | Alcance verificado |
+|---|---|
+| PE-071 | Saltos directos y condicionales, enlace y retorno mediante LR y CTR |
+| PE-072 | Acceso big-endian de 8, 16, 32 y 64 bits y actualización de base en ld y std con actualización |
+| PE-073 | Comparaciones inmediatas, CR, acarreo y desbordamiento de XER en aritmética seleccionada |
+| PE-074 | Inspección de llamadas directas e indirectas limitada a 256 posiciones del segmento de entrada |
+| PE-075 | Dos funciones del ELF de memoria propio con retorno y servicios verificados en Chrome y Edge |
+
+## Fase 4 · Integración gráfica experimental
+
+| Tarea | Alcance comprobado con escena propia |
+|---|---|
+| PE-076 | FIFO NV4097 con recorte horizontal y vertical y máscara de profundidad |
+| PE-077 | Generador WGSL de la IR propia con normales, tinte, normalización y mezcla. Sin nuevas instrucciones binarias NV40 |
+| PE-078 | BC1 de bloques lineales a RGBA8 en CPU |
+| PE-079 | Luz direccional, ambiente y sombras planas recortadas |
+| PE-080 | Geometría indexada de ocho edificios y cámara orbital |
+| PE-081 | CPU JavaScript, memoria virtual, FIFO y lotes WebGPU |
+| PE-082 | Lectura de píxeles y controles en Chrome y Edge |

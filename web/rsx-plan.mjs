@@ -34,6 +34,7 @@ export function fifoPlan(bytes, vertices, indices) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const draws = [];
   let active = false, depth = true, texture = 0, color = 0xff000000, clear;
+  let horizontal,vertical,depthWrite=true;
   for (let p = 0; p < bytes.length;) {
     const h = v.getUint32(p);
     p += 4;
@@ -58,12 +59,21 @@ export function fifoPlan(bytes, vertices, indices) {
       else if (method === 0x1d94 && word === 0xf1 && !clear)
         clear = [16,8,0,24].map(shift => ((color >>> shift) & 255) / 255);
       else if (method === 0xa74 && word <= 1) depth = Boolean(word);
+      else if (method === 0xa70 && word <= 1) depthWrite = Boolean(word);
+      else if (method === 0x8c0 || method === 0x8c4) {
+        const start=word&65535, size=word>>>16;
+        if (!size || start+size>65536) throw Error('invalid scissor range');
+        if (method===0x8c0) horizontal=[start,size];
+        else vertical=[start,size];
+      }
       else if (method === 0x1a00 && (word === 0 || word === 16)) texture = word;
       else throw Error('unsupported FIFO method or value');
     }
   }
   if (active || !draws.length || !clear) throw Error('incomplete FIFO');
-  return {draws, depth, texture, clear};
+  if(Boolean(horizontal)!==Boolean(vertical))throw Error('incomplete scissor');
+  const scissor=horizontal?[horizontal[0],vertical[0],horizontal[1],vertical[1]]:null;
+  return {draws, depth, texture, clear,depthWrite,scissor};
 }
 
 export function sceneFIFO(alternate = false) {

@@ -2,6 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadProgram} from '../web/ppc-elf.mjs';
 import {Dispatcher} from '../web/dispatch.mjs';
+import {inspectElfFile,memoryCalls,bootSummary} from '../web/boot-check.mjs';
+import {ReadOnlyVFS} from '../web/vfs.mjs';
+import {VirtualMemory,PAGE} from '../web/virtual-memory.mjs';
+
+test('ELF sin traducción autorizada enumera NID sin ejecutar aunque se llame demo.elf',async()=>{
+  const bytes=new Uint8Array(131848);
+  bytes.set(new Uint8Array(sample().buffer));
+  const path='demo.elf', vfs=new ReadOnlyVFS([{path,blob:new Blob([bytes])}]);
+  const result=await inspectElfFile(vfs,path,{allowDemo:true});
+  assert.equal(result.executed,false);
+  assert.deepEqual(result.pending,['Demo / 0x0000002a']);
+  assert.match(bootSummary(result),/Sin traducción/);
+});
+
+test('la inspección estática se detiene antes del salto y no ejecuta el ELF',async()=>{
+  const v=sample();
+  v.setUint32(0x200,0x38600002);
+  v.setUint32(0x204,0x4e800020);
+  const path='x.elf';
+  const result=await inspectElfFile(new ReadOnlyVFS([{path,blob:new Blob([v])}]),path);
+  assert.deepEqual(result.scan,{words:1,pc:65540,op:19,stop:'control'});
+  assert.equal(result.executed,false);
+  assert.ok(result.released);
+});
+
+test('servicios de la prueba revierten un fallo y rechazan doble liberación',()=>{
+  const m=new VirtualMemory();
+  const call=memoryCalls(m), r=new BigUint64Array(32);
+  r[11]=348n; r[3]=BigInt(PAGE); r[4]=512n; r[5]=BigInt(PAGE);
+  assert.throws(()=>call(r),/unmapped/);
+  assert.equal(m.stats.mappedBytes,0);
+  m.map(PAGE,PAGE);
+  call(r);
+  const address=m.read32(PAGE);
+  assert.equal(m.read32(address),0);
+  r[11]=349n; r[3]=BigInt(address);
+  call(r);
+  assert.throws(()=>m.read32(address),/unmapped/);
+  r[3]=BigInt(address);
+  assert.throws(()=>call(r),/Liberación/);
+  r[11]=999n;
+  assert.throws(()=>call(r),/Servicio/);
+});
 
 function sample(){
   const v=new DataView(new ArrayBuffer(0x400));
@@ -32,6 +75,20 @@ function sample(){
   return v;
 }
 const load=v=>loadProgram(v.buffer,{profile:'ps3'});
+test('TOC desplazado solo en inspección y TLS sin plantilla inicial',()=>{
+  const v=sample();
+  v.setUint32(0x30c,0x28020);
+  v.setBigUint64(64+3*56+32,0n);
+  assert.throws(()=>load(v),/TOC/);
+  const image=loadProgram(v.buffer,{profile:'ps3',inspectOnly:true});
+  try{
+    assert.equal(image.biasedToc,true);
+    assert.ok(image.memory.read(image.thread.tls,16).every(x=>x===0));
+    assert.throws(()=>image.memory.read32(image.thread.toc),/permission|unmapped/);
+  }finally{image.memory.releaseAll();}
+  v.setUint32(0x30c,0x28100);
+  assert.throws(()=>loadProgram(v.buffer,{profile:'ps3',inspectOnly:true}),/TOC/);
+});
 test('OPD propio entrega pila, TOC y TLS al contexto de 64 bits',()=>{
   const {memory,entry,thread}=load(sample());
   try{

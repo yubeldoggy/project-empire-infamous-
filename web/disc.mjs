@@ -1,3 +1,4 @@
+import {inspectElfFile,bootSummary} from './boot-check.mjs';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const fields = ['TITLE_ID', 'VERSION', 'APP_VER', 'CATEGORY'];
 const idPattern = /^[A-Z]{4}[0-9]{5}$/;
@@ -59,16 +60,8 @@ export function parseSfb(bytes) {
 
 async function checkBoot(vfs,path,size,format) {
   if(format==='desconocida')return {accepted:false,reason:'Formato desconocido'};
-  const {checkDeclaredLayout,loadProgram}=await import('./ppc-elf.mjs');
-  if(format==='ELF'){
-    check(size<=32*1024*1024,'ELF superior al límite local de 32 MiB');
-    const bytes=new Uint8Array(size);
-    for await(const block of vfs.blocks(path))bytes.set(block.bytes,block.offset);
-    const image=loadProgram(bytes.buffer,{profile:'ps3'});
-    try{
-      return {accepted:true,loads:image.segments.length,imports:image.imports.length};
-    }finally{image.memory.releaseAll();}
-  }
+  const {checkDeclaredLayout}=await import('./ppc-elf.mjs');
+  if(format==='ELF')return inspectElfFile(vfs,path);
   check(size>=64,'Cabecera SELF incompleta');
   const sce=new DataView((await vfs.read(path,0,64)).buffer);
   const limit=sce.getBigUint64(16), elf=sce.getBigUint64(48), table=sce.getBigUint64(56);
@@ -124,7 +117,5 @@ export function discSummary(r) {
     'Cabecera de EBOOT.BIN: ' + r.format,
     r.boot?.count ? r.boot.count+' cabeceras · '+r.boot.loads+' segmentos de carga · '+
       r.boot.mapped/1024+' KiB reservados en la prueba · TLS de '+r.boot.tls+' bytes' : '',
-    r.boot?.accepted ? 'ELF cargado en memoria temporal. '+r.boot.loads+' segmentos y '+
-      r.boot.imports+' importaciones detectadas. Sin enlazar ni ejecutar.' :
-      r.boot?.reason ?? 'Solo se comprobaron los metadatos.'].filter(Boolean).join('\n');
+    r.boot ? bootSummary(r.boot) : 'Solo se comprobaron los metadatos.'].filter(Boolean).join('\n');
 }

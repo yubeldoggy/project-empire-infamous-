@@ -87,7 +87,13 @@ export class Dispatcher {
       registers[13] = this.#wide ? gpr64(context.tls) : context.tls;
     }
     registers[3] = this.#wide ? gpr64(argument) : argument;
-    const frame = Object.freeze({ pc: address, registers });
+    const extra = this.#wide ? {
+      flags: this.current ? {...this.current.flags} : {cr:0,xer:0,lr:0n,ctr:0n},
+      // Each vector occupies 16 consecutive bytes in guest order.
+      vmx: this.current?.vmx.slice() ?? new Uint8Array(32*16),
+      fpr: this.current?.fpr.slice() ?? new Float64Array(32)
+    } : {};
+    const frame = Object.freeze({ pc: address, registers, ...extra });
     this.#frames.push(frame);
     try {
       const result = target.fn(frame, this.#memory);

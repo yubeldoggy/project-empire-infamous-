@@ -7,6 +7,7 @@
 <main>
 <h1>Carga ELF en un Worker</h1>
 <p>Tres imágenes sintéticas comprueban memoria, llamadas, datos globales, dos hilos simulados y resolución de importaciones por biblioteca y NID. No se abren archivos del equipo.</p>
+<p>El diagnóstico de CPU compara cinco operaciones vectoriales, comprueba el límite de Wasm32 y simula una PPU y una SPU en dos Workers que comparten una línea de 128 bytes.</p>
 <button id="start">Ejecutar prueba</button>
 <output id="summary" aria-live="polite"></output>
 <pre id="report"></pre>
@@ -104,7 +105,9 @@ start.onclick = () => {
     summary.textContent = result.ok
       ? result.checks.length + ' comprobaciones correctas. Memoria de datos en KiB tras cargar, escribir y liberar: ' +
         [result.initial, result.peak, result.final].map(s => s.residentBytes / 1024).join(' → ') +
-        (result.simd.supported ? ' · SIMD128 verificado en i32x4.add' : ' · SIMD128 no disponible. Suma escalar verificada')
+        (result.simd.supported ? ' · 5 operaciones SIMD128 verificadas' : ' · SIMD128 no disponible. Ruta escalar verificada') +
+        ' · PPU y SPU simuladas en Workers: ' + (result.coherence.status==='ok'
+          ? '512 actualizaciones, '+result.coherence.retries+' reintentos' : result.coherence.status)
       : 'Error al ejecutar la prueba';
     report.textContent = JSON.stringify(result, null, 2);
     start.disabled = false;

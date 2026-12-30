@@ -376,3 +376,37 @@ PE-001 (Codex) y PE-002 (Claude); conservar las referencias intactas. Pendiente 
 - python tools/check.py pasó 34 pruebas Python y 244 Node sin omisiones. node --check pasó en ppu-chain, cube, file-run y parallel-worker. git diff --check sin errores. Sin ejecutar demos externas, navegador ni juego.
 
 - PE-043 · Selector local conectado al cargador. node --input-type=module con inspectDisc y openAsBlob verificó la reserva virtual con cabeceras SELF en lectura. Arranque bloqueado. python tools/check.py pasó 34 pruebas Python y 246 Node. node --check web/main.mjs y git diff --check correctos. Sin sesión de navegador.
+
+## PE-052 a PE-057 · Diagnóstico CPU integrado en web/elf.html
+
+- Dispatcher de 64 bits conserva FPR y VMX por llamada. web/ppu-ops.mjs procesa palabras individuales de prueba y operaciones vectoriales por nombre. Operaciones simples mediante Math.fround tras el cálculo JS. La precisión completa de PowerPC, las excepciones y el flujo de instrucciones quedan pendientes. ABI v1 intacto.
+- web/simd-probe.mjs compara cinco operaciones Wasm con referencias escalares y VMX, cruce de páginas y acceso al límite de 32 bits. web/coherence.mjs coordina dos Workers reales con roles simulados, reserva por versión y publicación atómica en una línea independiente de VirtualMemory. Sin integración con un procesador SPU comercial.
+- node --test tests/simd-probe.test.mjs pasó 6 pruebas. python tools/check.py pasó 34 Python y 250 Node sin omisiones. Manifiesto de 198 rutas únicas presentes. git diff --check correcto.
+- El primer lanzamiento de Chrome en el entorno restringido falló al iniciar Crashpad. Se repitió fuera de ese entorno con aislamiento del navegador activo. python -B build/phase2-browser.py (control local temporal) sirvió web/elf.html con tools/serve.py. Para repetir manualmente usar python tools/serve.py y el botón Ejecutar prueba en /elf.html.
+- Ronda final de tres ejecuciones por navegador. Chrome 159.0.8154.113 registró 189, 175 y 141 reintentos. Edge 159.0.4402.78 registró 285, 310 y 180. Cada ejecución pasó 32 controles ELF y cinco operaciones SIMD128, obtuvo 768 con 256 incrementos de 1 y 256 de 2 y conservó los otros 124 bytes. El número de reintentos varía con la planificación. Sin archivos del juego.
+
+## PE-058 a PE-064 · Arranque local controlado
+
+- node --input-type=module con inspectDisc sobre la copia local leyó metadatos y cabeceras del SELF. Dos segmentos y 10112 KiB virtuales. El inventario por nombre no encontró ELF independiente en la carpeta. Imposible inferir cobertura o NID reales desde las cabeceras.
+- En el selector Archivos de index.html solo el ELF propio de src/platform/memory_demo.s con huella completa coincidente admite el recorrido JS de 17 instrucciones. La carpeta de disco nunca habilita ejecución. El diagnóstico usa dos servicios acotados y no mide cobertura de PS3Recomp. Los demás ELF compatibles se inspeccionan en memoria temporal.
+- node --test tests/ps3-elf.test.mjs tests/disc.test.mjs pasó 14 pruebas. python -B build/phase3-browser.py (control temporal) falló en el entorno restringido. Al repetir con perfiles temporales en Chrome y Edge, build/pe031-memory/demo.elf devolvió 42, servicios 348 y 349 y memoria liberada. Una variante con el último byte alterado en memoria fue rechazada en ambos. python tools/check.py pasó 34 pruebas Python y 252 Node. Manifiesto de 199 rutas presentes y únicas. git diff --check correcto.
+
+## PE-065 a PE-070 · Entrada local y prueba de archivos
+
+- Lectura estática con zipfile del manifiesto installer/infamous.toml (US 0d49cbc). La región coincide, pero el port espera un ELF identificado por huella, tablas PPU, importaciones, módulos SPU y recursos. Empire sigue limitado a inspección de SELF y ELF y dos programas propios por huella. No hay traducción registrada del juego.
+- python -I -B con os.walk y hashlib sobre candidatos locales de C por nombre y cabecera. Ninguno de 13 ELF PPC64 coincide con las dos huellas del manifiesto. Se omitieron rutas protegidas, de sistema, local, references y enlaces. 38 errores de acceso. No es una búsqueda exhaustiva.
+- node --input-type=module con inspectElfFile sin permiso de ejecución. Fallaron inicialmente nueve muestras PPC64 por TOC, TLS vacío o parámetros. Tras admitir TOC desplazado solo en inspección, TLS sin datos y parámetros vacíos o con relleno específico, las nueve cargaron y liberaron memoria. Entre 16 y 52 importaciones por muestra. Se rechazó una muestra de otro formato. Tras añadir oris, std y stdu se detectaron siete palabras antes del primer salto en las nueve. Ninguna muestra externa fue ejecutada.
+- La primera aserción de informe exacto no incluía los nuevos campos de memoria y diagnóstico. Se amplió para verificarlos. python tools/check.py pasó 34 Python y 255 Node. python -B build/phase4-browser.py (control temporal) probó en Chrome y Edge el selector Archivos de index.html. demo.elf devolvió 42 en 17 instrucciones (192 KiB residentes de pico). file.elf ejecutó 38 instrucciones con dos descriptores, posicionamiento, lectura y cierre (128 KiB de pico en memoria invitada). Ambos liberaron mapas. Una variante alterada se rechazó. git diff --check correcto.
+
+## PE-071 a PE-075 · Flujo PPU limitado a pruebas propias
+
+- Se reemplazó el salto fijo por cálculo de destinos. Solo se admiten para ejecución las dos huellas propias. El diagnóstico estático no determina cobertura total y se detiene ante instrucciones no reconocidas. node --input-type=module con inspectElfFile detectó uno o dos destinos de llamada en cada una de nueve muestras PPC64 sin ejecutarlas. Se liberó la memoria y se rechazó el archivo de formato distinto.
+- La primera prueba de add. reutilizaba el destino de subf y falló. Al separar los registros se verificaron ambos resultados. node --test tests/ppu-flow.test.mjs tests/simd-probe.test.mjs tests/ps3-elf.test.mjs pasó 19 pruebas antes del caso adicional de bucles y llamadas indirectas.
+- python -B build/phase4-browser.py (control local temporal) pasó en Chrome y Edge. demo.elf recorrió dos funciones en 17 instrucciones y devolvió 42. file.elf completó 38 instrucciones y cerró dos archivos. Variante alterada rechazada en ambos. La ampliación posterior del análisis estático se verificó en Node.
+- python tools/check.py pasó 34 Python y 261 Node. Manifiesto de 201 rutas únicas presentes. git diff --check sin errores. Sin ejecución del juego.
+
+## PE-076 a PE-082 · Distrito puerto
+
+- python tools/serve.py y /district.html. Escena de diagnóstico propia con 402 triángulos y cinco lotes al activar sombras. BC1 lineal sin mipmaps. La generación WGSL usa la IR del laboratorio. Sin traducción completa de RSX ni ejecución de inFAMOUS.
+- python -B build/district-test.py (control local temporal) en Chrome 159.0.8154.113 y Edge 159.0.4402.78. Se corrigió la proyección de sombras fuera de la plataforma. Resultado final en ambos motores a 640 × 400 con cámara inicial a 28 grados, 74379 píxeles de escena y 4304 oscurecidos por las sombras. Comparación adicional al apagar sombras y mover la cámara a 180 grados. Captura local build/distrito-puerto.png.
+- node --test tests/phase4.test.mjs pasó cinco pruebas. python tools/check.py pasó 34 Python y 266 Node. git diff --check sin errores.

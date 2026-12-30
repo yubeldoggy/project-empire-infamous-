@@ -1,5 +1,5 @@
 // A bounded, typed instruction list. Operands refer only to earlier registers.
-export function compileShader(program) {
+export function compileShader(program,{spatial=false}={}) {
   if (!Array.isArray(program) || !program.length || program.length > 64)
     throw Error('invalid instruction count');
   const types = [], lines = [];
@@ -18,6 +18,14 @@ export function compileShader(program) {
       types.push(type);
     };
     switch (op) {
+      case 'normal': case 'tint':
+        if(!spatial)throw Error('missing spatial inputs');
+        emit(0,op==='normal'?3:4,'input.'+op);break;
+      case 'unit3':emit(1,3,'normalize('+ref(0,3)+')');break;
+      case 'mix': {
+        const a=ref(0), b=ref(1,types[args[0]]);
+        emit(3,types[args[0]],'mix('+a+', '+b+', '+ref(2,1)+')');break;
+      }
       case 'uv': emit(0,2,'input.uv'); break;
       case 'const': {
         if (!args.length || args.length > 4 || args.some(x=>!Number.isFinite(x) || Math.abs(x)>65536))
@@ -46,10 +54,19 @@ export function compileShader(program) {
     }
   }
   if (types.at(-1)!==4) throw Error('expected RGBA output');
-  return `struct VertexOut { @builtin(position) position: vec4f, @location(0) uv: vec2f, }
+  const vertex=spatial?`struct VertexOut {
+  @builtin(position) position:vec4f, @location(0) uv:vec2f,
+  @location(1) normal:vec3f, @location(2) tint:vec4f
+}
+@group(0) @binding(2) var<uniform> transform:mat4x4f;
+@vertex fn vs(@location(0) p:vec3f,@location(1) uv:vec2f,
+  @location(2) normal:vec3f,@location(3) tint:vec4f)->VertexOut {
+  return VertexOut(transform*vec4f(p,1),uv,normal,tint);
+}`:`struct VertexOut { @builtin(position) position: vec4f, @location(0) uv: vec2f, }
 @vertex fn vs(@location(0) position: vec3f, @location(1) uv: vec2f) -> VertexOut {
   return VertexOut(vec4f(position, 1.0), uv);
-}
+}`;
+  return `${vertex}
 @group(0) @binding(0) var tex: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
 @fragment fn fs(input: VertexOut) -> @location(0) vec4f {

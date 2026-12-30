@@ -7,7 +7,7 @@ const modes=new Map([[4,'r'],[5,'rx'],[6,'rw']]);
 const extraModes=new Map([[0x400005,'rx'],[0x600006,'rw']]);
 
 // Only initialized bytes may supply pointers or descriptors.
-function processInfo(v,segments,extra,opd){
+function processInfo(v,segments,extra,opd,inspectOnly){
   const at=(address,length,mode)=>{
     const s=segments.find(s=>(!mode || mode===s.mode) && address>=s.address &&
       address+length<=s.address+s.length);
@@ -18,10 +18,19 @@ function processInfo(v,segments,extra,opd){
   requireField(opd%4===0,'OPD desalineado');
   const descriptor=at(opd,8,'rw');
   const entry=u(descriptor), toc=u(descriptor+4);
-  requireField(toc%8===0 && segments.some(s=>s.mode==='rw' && toc>=s.address &&
-    toc+8<=s.address+s.size),'TOC inválido');
+  const direct=segments.some(s=>s.mode==='rw' && toc>=s.address && toc+8<=s.address+s.size);
+  // A biased TOC is a register origin, not permission to read beyond the mapping.
+  const biased=inspectOnly && segments.some(s=>s.mode==='rw' && toc-0x8000>=s.address &&
+    toc-0x8000+8<=s.address+s.length);
+  requireField(toc%8===0 && (direct||biased),'TOC inválido');
   for(const [type,s] of extra){
     const tls=type===TLS;
+    if(!s.length && s.size && tls){
+      requireField(s.size<=PAGE && s.align<=PAGE && segments.some(parent=>parent.mode==='rw' &&
+        s.address>=parent.address && s.address+s.size<=parent.address+parent.size &&
+        s.address-parent.address===s.offset-parent.offset),'TLS vacío fuera de datos');
+      continue;
+    }
     requireField(s.length && s.offset===at(s.address,s.length,tls?'rw':undefined),
       'Plantilla fuera de segmento');
     if(tls){
@@ -30,12 +39,13 @@ function processInfo(v,segments,extra,opd){
         s.address+s.size<=parent.address+parent.size),'TLS fuera de datos');
     }else{
       requireField(s.address%4===0 && s.length===s.size && s.length>=32 &&
-        u(s.offset)===s.length && u(s.offset+4)===(type===PROC?0x13bcc5f6:0x1b434cec),
+        (u(s.offset)===s.length || (type===PROC && s.length===40 && u(s.offset)===36 &&
+          u(s.offset+36)===0)) && u(s.offset+4)===(type===PROC?0x13bcc5f6:0x1b434cec),
         'Parámetros inválidos');
     }
   }
   const imports=[], seen=new Set();
-  const info={entry,entryOPD:opd,toc,imports,parameters:extra};
+  const info={entry,entryOPD:opd,toc,biasedToc:!direct,imports,parameters:extra};
   if(!extra.has(PRX))return info;
   const header=extra.get(PRX).offset;
   let cursor=u(header+24);
@@ -92,6 +102,7 @@ function layout(buffer,ps3,headersOnly=false){
     if(ps3 && type===1 && !size && !length && !address &&
         (mode || flags===0x6600006))continue;
     if(ps3 && [TLS,PROC,PRX].includes(type)){
+      if(type===PROC && !flags && !length && !size && !offset && !address)continue;
       requireField(!extra.has(type) && length<=size && (headersOnly || offset+length<=buffer.byteLength) &&
         (align<=1 || (!(align&(align-1)) && offset%align===address%align)) &&
         flags===(type===TLS?4:0),'Cabecera adicional inválida');
@@ -128,11 +139,11 @@ export function checkDeclaredLayout(headers){
   }finally{memory.releaseAll();}
 }
 
-export function loadProgram(buffer,{profile='demo'}={}){
+export function loadProgram(buffer,{profile='demo',inspectOnly=false}={}){
   const ps3=profile==='ps3';
   requireField(ps3 || profile==='demo','Perfil inválido');
   const {v,word,segments,extra,start}=layout(buffer,ps3);
-  const info=ps3?processInfo(v,segments,extra,start):undefined;
+  const info=ps3?processInfo(v,segments,extra,start,inspectOnly):undefined;
   const entry=info?.entry ?? start;
   const code=segments.find(s=>s.mode==='rx' && entry>=s.address && entry+4<=s.address+s.length);
   requireField(code && entry%4===0,'Entrada inválida');
@@ -153,7 +164,7 @@ export function loadProgram(buffer,{profile='demo'}={}){
     memory.map(thread.tls,PAGE,'rw','tls');
     memory.map(0x30000000,PAGE);
     const tls=extra.get(TLS);
-    if(tls)memory.write(thread.tls,new Uint8Array(buffer,tls.offset,tls.length));
+    if(tls?.length)memory.write(thread.tls,new Uint8Array(buffer,tls.offset,tls.length));
     return {...info,entry,memory,thread,segments,code,data};
   }catch(error){memory.releaseAll();throw error;}
 }

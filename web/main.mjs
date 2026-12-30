@@ -42,12 +42,31 @@ gpu.addEventListener('click',async()=>{
 import { inspectDisc, discSummary } from './disc.mjs';
 const files=document.querySelector('#local-files'),folder=document.querySelector('#local-folder'),fileOut=document.querySelector('#file-result');
 let mounted=null, mountVersion=0;
+function inspectSelection(file){
+  const worker=new Worker(new URL('./boot-worker.mjs',import.meta.url),{type:'module'});
+  let timer;
+  return new Promise((resolve,reject)=>{
+    timer=setTimeout(()=>reject(Error('Tiempo de carga agotado')),10000);
+    worker.onerror=worker.onmessageerror=()=>reject(Error('Fallo del diagnóstico ELF'));
+    worker.onmessage=({data})=>data.boot?resolve(data.boot):reject(Error(data.error));
+    worker.postMessage(file);
+  }).finally(()=>{clearTimeout(timer);worker.terminate();});
+}
 async function mount(input,other){
   const version=++mountVersion;
   mounted=null;other.value='';fileOut.dataset.state='running';fileOut.textContent='Inspeccionando…';
   try{
     const vfs=ReadOnlyVFS.fromFiles(input.files),list=vfs.list();
     if(!list.length){fileOut.textContent='Sin archivos.';return;}
+    if(input===files && list.length===1 && /\.elf$/i.test(list[0].path)){
+      const {bootSummary}=await import('./boot-check.mjs');
+      if(version!==mountVersion)return;
+      const boot=await inspectSelection(input.files[0]);
+      if(version!==mountVersion)return;
+      fileOut.textContent=bootSummary(boot);
+      fileOut.dataset.state=boot.executed?'pass':'other';
+      return;
+    }
     if (input === folder && list.some(({path}) => /(^|\/)(PS3_DISC\.SFB$|PS3_GAME\/)/.test(path))) {
       const result = await inspectDisc(vfs,{checkLoader:true});
       if (version !== mountVersion) return;

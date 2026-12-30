@@ -5,7 +5,7 @@ import {Dispatcher} from './dispatch.mjs';
 const ENOENT=0x80010006, EBADF=0x8001002a, EINVAL=0x80010002;
 function check(ok,msg){if(!ok)throw Error(msg);}
 
-function mount(memory,vfs){
+export function mount(memory,vfs){
   const reader=new FileReaderSync();
   const files=new Map(vfs.list().map(f=>[f.path,f.size]));
   const reads=[];
@@ -119,7 +119,8 @@ export async function runFiles(get){
   }
 }
 
-if(typeof DedicatedWorkerGlobalScope!=='undefined' && self instanceof DedicatedWorkerGlobalScope){
+if(typeof DedicatedWorkerGlobalScope!=='undefined' && self instanceof DedicatedWorkerGlobalScope &&
+    self.location.pathname.endsWith('/file-run.mjs')){
   self.onmessage=()=>runFiles(async name=>(await fetch(name,{cache:'no-store'})).arrayBuffer())
     .then(()=>postMessage({ok:true}),error=>postMessage({error:error.message}));
 }
